@@ -35,7 +35,7 @@ TypeId SimpleDropTailQueue::GetTypeId (void)
     .AddAttribute ("Mode", 
                    "Whether to use bytes (see MaxBytes) or packets (see MaxPackets) as the maximum queue size metric.",
                    EnumValue (QUEUE_MODE_BYTES),
-                   MakeEnumAccessor (&SimpleDropTailQueue::SetMode),
+                   MakeEnumAccessor<SimpleDropTailQueue::QueueMode> (&SimpleDropTailQueue::SetMode),
                    MakeEnumChecker (QUEUE_MODE_BYTES, "QUEUE_MODE_BYTES",
                                     QUEUE_MODE_PACKETS, "QUEUE_MODE_PACKETS"))
     .AddAttribute ("MaxPackets", 
@@ -157,4 +157,3 @@ SimpleDropTailQueue::DoPeek (void) const
 }
 
 } // namespace ns3
-

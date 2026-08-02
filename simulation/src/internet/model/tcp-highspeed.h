@@ -1,19 +1,7 @@
-/* -*- Mode:C++; c-file-style:"gnu"; indent-tabs-mode:nil; -*- */
 /*
  * Copyright (c) 2014 Natale Patriciello, <natale.patriciello@gmail.com>
  *
- * This program is free software; you can redistribute it and/or modify
- * it under the terms of the GNU General Public License version 2 as
- * published by the Free Software Foundation;
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program; if not, write to the Free Software
- * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
+ * SPDX-License-Identifier: GPL-2.0-only
  *
  */
 
@@ -22,14 +10,15 @@
 
 #include "tcp-congestion-ops.h"
 
-namespace ns3 {
+namespace ns3
+{
 
 class TcpSocketState;
 
 /**
- * \ingroup congestionOps
+ * @ingroup congestionOps
  *
- * \brief An implementation of TCP HighSpeed
+ * @brief An implementation of TCP HighSpeed
  *
  * TCP HighSpeed is designed for high-capacity channels or, in general, for
  * TCP connections with large congestion windows.
@@ -48,55 +37,54 @@ class TcpSocketState;
  */
 class TcpHighSpeed : public TcpNewReno
 {
-public:
-  /**
-   * \brief Get the type ID.
-   * \return the object TypeId
-   */
-  static TypeId GetTypeId (void);
+  public:
+    /**
+     * @brief Get the type ID.
+     * @return the object TypeId
+     */
+    static TypeId GetTypeId();
 
-  /**
-   * Create an unbound tcp socket.
-   */
-  TcpHighSpeed (void);
+    /**
+     * Create an unbound tcp socket.
+     */
+    TcpHighSpeed();
 
-  /**
-   * \brief Copy constructor
-   * \param sock the object to copy
-   */
-  TcpHighSpeed (const TcpHighSpeed& sock);
-  virtual ~TcpHighSpeed (void);
+    /**
+     * @brief Copy constructor
+     * @param sock the object to copy
+     */
+    TcpHighSpeed(const TcpHighSpeed& sock);
+    ~TcpHighSpeed() override;
 
-  virtual std::string GetName () const;
+    std::string GetName() const override;
 
-  virtual uint32_t GetSsThresh (Ptr<const TcpSocketState> tcb,
-                                uint32_t bytesInFlight);
+    uint32_t GetSsThresh(Ptr<const TcpSocketState> tcb, uint32_t bytesInFlight) override;
 
-  virtual Ptr<TcpCongestionOps> Fork ();
+    Ptr<TcpCongestionOps> Fork() override;
 
-  /**
-   * \brief Lookup table for the coefficient a (from RFC 3649)
-   *
-   * \param w Window value (in packets)
-   *
-   * \return the coefficient a
-   */
-  static uint32_t  TableLookupA (uint32_t w);
+    /**
+     * @brief Lookup table for the coefficient a (from RFC 3649)
+     *
+     * @param w Window value (in packets)
+     *
+     * @return the coefficient a
+     */
+    static uint32_t TableLookupA(uint32_t w);
 
-  /**
-   * \brief Lookup table for the coefficient b (from RFC 3649)
-   *
-   * \param w Window value (in packets)
-   *
-   * \return the coefficient b
-   */
-  static double    TableLookupB (uint32_t w);
+    /**
+     * @brief Lookup table for the coefficient b (from RFC 3649)
+     *
+     * @param w Window value (in packets)
+     *
+     * @return the coefficient b
+     */
+    static double TableLookupB(uint32_t w);
 
-protected:
-  virtual void CongestionAvoidance (Ptr<TcpSocketState> tcb, uint32_t segmentsAcked);
+  protected:
+    void CongestionAvoidance(Ptr<TcpSocketState> tcb, uint32_t segmentsAcked) override;
 
-private:
-  uint32_t m_ackCnt; //!< Number of received ACK, corrected with the coefficient a
+  private:
+    uint32_t m_ackCnt; //!< Number of received ACK, corrected with the coefficient a
 };
 
 } // namespace ns3

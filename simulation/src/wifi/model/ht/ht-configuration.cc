@@ -1,91 +1,101 @@
-/* -*-  Mode: C++; c-file-style: "gnu"; indent-tabs-mode:nil; -*- */
 /*
  * Copyright (c) 2018  Sébastien Deronne
  *
- * This program is free software; you can redistribute it and/or modify
- * it under the terms of the GNU General Public License version 2 as
- * published by the Free Software Foundation;
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program; if not, write to the Free Software
- * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
+ * SPDX-License-Identifier: GPL-2.0-only
  *
  * Author: Sébastien Deronne <sebastien.deronne@gmail.com>
  */
 
-#include "ns3/log.h"
-#include "ns3/boolean.h"
-#include "ns3/uinteger.h"
 #include "ht-configuration.h"
 
-namespace ns3 {
+#include "ns3/boolean.h"
+#include "ns3/log.h"
+#include "ns3/uinteger.h"
 
-NS_LOG_COMPONENT_DEFINE ("HtConfiguration");
-
-NS_OBJECT_ENSURE_REGISTERED (HtConfiguration);
-
-HtConfiguration::HtConfiguration ()
+namespace ns3
 {
-  NS_LOG_FUNCTION (this);
+
+NS_LOG_COMPONENT_DEFINE("HtConfiguration");
+
+NS_OBJECT_ENSURE_REGISTERED(HtConfiguration);
+
+HtConfiguration::HtConfiguration()
+{
+    NS_LOG_FUNCTION(this);
 }
 
-HtConfiguration::~HtConfiguration ()
+HtConfiguration::~HtConfiguration()
 {
-  NS_LOG_FUNCTION (this);
+    NS_LOG_FUNCTION(this);
 }
 
 TypeId
-HtConfiguration::GetTypeId (void)
+HtConfiguration::GetTypeId()
 {
-  static ns3::TypeId tid = ns3::TypeId ("ns3::HtConfiguration")
-    .SetParent<Object> ()
-    .SetGroupName ("Wifi")
-    .AddConstructor<HtConfiguration> ()
-    .AddAttribute ("ShortGuardIntervalSupported",
-                   "Whether or not short guard interval is supported.",
-                   BooleanValue (false),
-                   MakeBooleanAccessor (&HtConfiguration::GetShortGuardIntervalSupported,
-                                        &HtConfiguration::SetShortGuardIntervalSupported),
-                   MakeBooleanChecker ())
-    .AddAttribute ("LdpcSupported",
-                   "Whether or not LDPC coding is supported.",
-                   BooleanValue (false),
-                   MakeBooleanAccessor (&HtConfiguration::GetLdpcSupported,
-                                        &HtConfiguration::SetLdpcSupported),
-                   MakeBooleanChecker ())
-    ;
+    static ns3::TypeId tid =
+        ns3::TypeId("ns3::HtConfiguration")
+            .SetParent<Object>()
+            .SetGroupName("Wifi")
+            .AddConstructor<HtConfiguration>()
+            .AddAttribute("ShortGuardIntervalSupported",
+                          "Whether or not short guard interval is supported.",
+                          BooleanValue(false),
+                          MakeBooleanAccessor(&HtConfiguration::m_sgiSupported),
+                          MakeBooleanChecker())
+            .AddAttribute("LdpcSupported",
+                          "Whether or not LDPC coding is supported.",
+                          BooleanValue(false),
+                          MakeBooleanAccessor(&HtConfiguration::m_ldpcSupported),
+                          MakeBooleanChecker())
+            // NS_DEPRECATED_3_45
+            .AddAttribute("Support40MHzOperation",
+                          "Whether or not 40 MHz operation is to be supported.",
+                          BooleanValue(true),
+                          MakeBooleanAccessor(&HtConfiguration::m_40MHzSupported),
+                          MakeBooleanChecker(),
+                          TypeId::SupportLevel::OBSOLETE,
+                          "Set an initial channel via WifiPhy::ChannelSettings whose width "
+                          "corresponds to the maximum desired width instead");
     return tid;
 }
 
 void
-HtConfiguration::SetShortGuardIntervalSupported (bool enable)
+HtConfiguration::SetShortGuardIntervalSupported(bool enable)
 {
-  NS_LOG_FUNCTION (this << enable);
-  m_sgiSupported = enable;
+    NS_LOG_FUNCTION(this << enable);
+    m_sgiSupported = enable;
 }
 
 bool
-HtConfiguration::GetShortGuardIntervalSupported (void) const
+HtConfiguration::GetShortGuardIntervalSupported() const
 {
-  return m_sgiSupported;
+    return m_sgiSupported;
 }
 
 void
-HtConfiguration::SetLdpcSupported (bool enable)
+HtConfiguration::SetLdpcSupported(bool enable)
 {
-  NS_LOG_FUNCTION (this << enable);
-  m_ldpcSupported = enable;
+    NS_LOG_FUNCTION(this << enable);
+    m_ldpcSupported = enable;
 }
 
 bool
-HtConfiguration::GetLdpcSupported (void) const
+HtConfiguration::GetLdpcSupported() const
 {
-  return m_ldpcSupported;
+    return m_ldpcSupported;
 }
 
-} //namespace ns3
+void
+HtConfiguration::Set40MHzOperationSupported(bool enable)
+{
+    NS_LOG_FUNCTION(this << enable);
+    m_40MHzSupported = enable;
+}
+
+bool
+HtConfiguration::Get40MHzOperationSupported() const
+{
+    return m_40MHzSupported;
+}
+
+} // namespace ns3

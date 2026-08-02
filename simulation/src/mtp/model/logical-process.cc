@@ -85,7 +85,7 @@ LogicalProcess::CalculateLookAhead ()
                   continue;
                 }
               Ptr<Channel> channel = localNetDevice->GetChannel ();
-              if (channel == 0)
+              if (channel == nullptr)
                 {
                   continue;
                 }
@@ -269,7 +269,7 @@ LogicalProcess::Remove (const EventId &id)
 bool
 LogicalProcess::IsExpired (const EventId &id) const
 {
-  if (id.PeekEventImpl () == 0 || id.GetTs () < m_currentTs ||
+  if (id.PeekEventImpl () == nullptr || id.GetTs () < m_currentTs ||
       (id.GetTs () == m_currentTs && id.GetUid () <= m_currentUid) ||
       id.PeekEventImpl ()->IsCancelled ())
     {
@@ -285,7 +285,7 @@ void
 LogicalProcess::SetScheduler (ObjectFactory schedulerFactory)
 {
   Ptr<Scheduler> scheduler = schedulerFactory.Create<Scheduler> ();
-  if (m_events != 0)
+  if (m_events != nullptr)
     {
       while (!m_events->IsEmpty ())
         {

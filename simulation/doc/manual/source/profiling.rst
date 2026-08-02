@@ -5,28 +5,28 @@ Profiling
 ---------
 
 Memory profiling is essential to identify issues that
-may cause memory corruption, which may lead to all sorts of 
+may cause memory corruption, which may lead to all sorts of
 side-effects, such as crashing after many hours of simulation and
 producing wrong results that invalidate the entire simulation.
 
-It also can help tracking sources of excessive memory allocations, 
-the size of these allocations and memory usage during simulation. 
-These can affect simulation performance, or limit the complexity 
+It also can help tracking sources of excessive memory allocations,
+the size of these allocations and memory usage during simulation.
+These can affect simulation performance, or limit the complexity
 and the number of concurrent simulations.
 
-Performance profiling on the other hand is essential for 
+Performance profiling on the other hand is essential for
 high-performance applications, as it allows for the identification
 of bottlenecks and their mitigation.
 
 Another type of profiling is related to system calls. They
-can be used to debug issues and identify hotspots that 
+can be used to debug issues and identify hotspots that
 may cause performance issues in specific conditions. Excessive
-calls results in more context switches, which interrupt the 
-simulations, ultimately slowing them down. 
+calls results in more context switches, which interrupt the
+simulations, ultimately slowing them down.
 
 Other than profiling the simulations, which can highlight bottlenecks
-in the simulator, we can also profile the compilation process. 
-This allows us to identify and fix bottlenecks, which speed up 
+in the simulator, we can also profile the compilation process.
+This allows us to identify and fix bottlenecks, which speed up
 build times.
 
 
@@ -40,22 +40,22 @@ Memory Profilers
 .. _Bytehound : https://github.com/koute/bytehound
 .. _gperftools : https://github.com/gperftools/gperftools
 
-Memory profilers are tools that help identifying memory related 
+Memory profilers are tools that help identifying memory related
 issues.
 
 There are two well known tools for finding bugs such as uninitialized memory usage,
 out-of-bound accesses, dereferencing null pointers and other memory-related bugs:
 
 * `Valgrind`_
-  
+
   * Pros: very rich tooling, no need to recompile programs to profile the program.
   * Cons: very slow and limited to Linux and MacOS.
 * `Sanitizers`_
-  
+
   * Pros: sanitizers are distributed along with compilers, such as GCC, Clang and MSVC.
     They are widely available, cross platform and faster than Valgrind.
-  * Cons: false positives, high memory usage, memory sanitizer is incompatible 
-    with other sanitizers (e.g. address sanitizer), requiring two instrumented 
+  * Cons: false positives, high memory usage, memory sanitizer is incompatible
+    with other sanitizers (e.g. address sanitizer), requiring two instrumented
     compilations and two test runs. The memory sanitizer requires Clang.
 
 There are also tools to count memory allocations, track memory usage and memory leaks,
@@ -92,11 +92,11 @@ used to profile programs at runtime and find issues related to undefined behavio
 memory corruption (out-of-bound access, uninitialized memory use), leaks, race
 conditions and others.
 
-Sanitizers are shipped with most modern compilers and can be used by instructing the 
+Sanitizers are shipped with most modern compilers and can be used by instructing the
 compiler to link the required libraries and instrument the code.
 
 To build ns-3 with sanitizers, enable the ``NS3_SANITIZE`` option. This can be done
-directly via CMake: 
+directly via CMake:
 
 .. sourcecode:: console
 
@@ -158,27 +158,27 @@ Sanitizers were used to find issues in multiple occasions:
     =>0x0ffd7197db70: 00 00 04 f9 f9 f9 f9[f9]00 00 00 00 00 00 00 00
     Shadow byte legend (one shadow byte represents 8 application bytes):
       Addressable:           00
-      Partially addressable: 01 02 03 04 05 06 07 
+      Partially addressable: 01 02 03 04 05 06 07
       Global redzone:        f9
     ==51636==ABORTING
 
-  * The output above shows the type of error (``global-buffer-overflow``), 
-    the stack-trace of where the bug happened (``LteAmc::GetDlTbSizeFromMcs``), 
-    affected variables (``McsToItbsUl`` and ``TransportBlockSizeTable``), 
+  * The output above shows the type of error (``global-buffer-overflow``),
+    the stack-trace of where the bug happened (``LteAmc::GetDlTbSizeFromMcs``),
+    affected variables (``McsToItbsUl`` and ``TransportBlockSizeTable``),
     and a shadow bytes map, showing the wrong access between square brackets.
-  * The the global redzone (f9) shadow bytes are empty memory allocated between global variables (00s and 04s), 
+  * The the global redzone (f9) shadow bytes are empty memory allocated between global variables (00s and 04s),
     which are left there to be corrupted by the bugged program.
     Any eventual corruption is then traced back to the source, without affecting the program execution.
   * The adopted solution in merge request `MR703`_ was to fix one of the schedulers that could produce the index value of -1,
     and updating the asserts to catch the illegal index value.
 
-* A wrong downcast in the Wimax module:
-  
+* A wrong downcast in the wimax module (note: wimax is no longer a module within the ns-3 mainline):
+
   * The pointer was casted incorrectly to U16TlvValue instead of U8TvlValue, which could have different sizes in memory
-    leading to the program reading the wrong memory address. 
-    Reading the wrong memory address can result in unexpected or invalid values being read, which could change the 
-    program flow and corrupt memory, producing wrong simulation results or crashing the program. 
-  
+    leading to the program reading the wrong memory address.
+    Reading the wrong memory address can result in unexpected or invalid values being read, which could change the
+    program flow and corrupt memory, producing wrong simulation results or crashing the program.
+
   .. sourcecode:: console
 
     ~/ns-3-dev/src/wimax/model/service-flow.cc:159:86: runtime error: downcast of address 0x6020000148b0 which does not point to an object of type 'U16TlvValue'
@@ -210,8 +210,8 @@ along with stack traces, allowing developers to identify code responsible
 for possible memory leaks and unnecessary allocations.
 
 For the examples below we used the default configuration of ns-3,
-with the output going to the ``build`` directory. The actual executable 
-for the ``wifi-he-network`` example is ``./build/examples/wireless/ns3-dev-wifi-he-network``, which is what is 
+with the output going to the ``build`` directory. The actual executable
+for the ``wifi-he-network`` example is ``./build/examples/wireless/ns3-dev-wifi-he-network``, which is what is
 executed by ``./ns3 run wifi-he-network``.
 
 To collect information of a program (in this case the ``wifi-he-network``
@@ -225,13 +225,13 @@ If you prefer to use the ``ns3`` wrapper, try:
 
 .. sourcecode:: console
 
-   ~ns-3-dev/$ ./ns3 run "wifi-he-network --simulationTime=0.3 --frequency=5 --useRts=1 --minExpectedThroughput=6 --maxExpectedThroughput=745" --command-template "heaptrack %s" --no-build 
+   ~ns-3-dev/$ ./ns3 run "wifi-he-network --simulationTime=0.3 --frequency=5 --useRts=1 --minExpectedThroughput=6 --maxExpectedThroughput=745" --heaptrack --no-build
 
 In both cases, heaptrack will print to the terminal the output file:
 
 .. sourcecode:: console
 
-    ~ns-3-dev/$ ./ns3 run "wifi-he-network --simulationTime=0.3 --frequency=5 --useRts=1 --minExpectedThroughput=6 --maxExpectedThroughput=745" --command-template "heaptrack %s" --no-build 
+    ~ns-3-dev/$ ./ns3 run "wifi-he-network --simulationTime=0.3 --frequency=5 --useRts=1 --minExpectedThroughput=6 --maxExpectedThroughput=745" --heaptrack --no-build
     heaptrack output will be written to "~ns-3-dev/heaptrack.ns3-dev-wifi-he-network.210305.zst"
     starting application, this might take some time...
     MCS value               Channel width           GI                      Throughput
@@ -248,10 +248,10 @@ In both cases, heaptrack will print to the terminal the output file:
 
         heaptrack --analyze "~/ns-3-dev/heaptrack.ns3-dev-wifi-he-network.210305.zst"
 
-The output above shows a summary of the stats collected: ~149 million allocations, 
+The output above shows a summary of the stats collected: ~149 million allocations,
 ~21 million temporary allocations and ~10 thousand possible leaked allocations.
 
-If ``heaptrack-gui`` is installed, running ``heaptrack`` will launch it. If it is not installed, 
+If ``heaptrack-gui`` is installed, running ``heaptrack`` will launch it. If it is not installed,
 the command line interface will be used.
 
 .. sourcecode:: console
@@ -364,7 +364,7 @@ Here is a short description of what each line of the last block of the output me
 * Total memory leak refers to memory allocated but never freed. This includes static initialization,
   so it is not uncommon to be different than 0KB. However this does not mean the program does not
   have memory leaks. Other memory profilers such as Valgrind and memory sanitizers are better
-  suited to track down memory leaks. 
+  suited to track down memory leaks.
 
 Based on the stack trace, it is fairly easy to locate the corresponding code and act on it to
 reduce the number of allocations.
@@ -383,9 +383,82 @@ but in a more interactive way.
 .. image:: figures/heaptrack.png
 
 Heaptrack was used in merge request `MR830`_ to track and reduce the number of allocations
-in the ``wifi-he-network`` example mentioned above. About 29 million unnecessary allocations 
+in the ``wifi-he-network`` example mentioned above. About 29 million unnecessary allocations
 were removed, which translates to a 20% reduction. This resulted in a 1.07x speedup of the
 test suite with Valgrind (``./test.py -d -g``) and 1.02x speedup without it.
+
+
+Memray
+++++++
+
+.. _Memray : https://bloomberg.github.io/memray/
+
+`Memray`_ is an utility made by Bloomberg to trace memory allocations of Python programs,
+including native code called by them. Along with stack traces, developers can trace down
+possible memory leaks and unnecessary allocations.
+
+Note: Memray is ineffective for profiling the ns-3 python bindings since Cppyy hides away
+the calls to the ns-3 module libraries. However, it is still useful for python scripts
+in general, for example ones used to parse and consolidate simulation results.
+
+The ``ns3`` script includes a run option to launch Python programs with Memray.
+Memray can produce different types of reports, such as a flamegraph in HTML, or
+text reports (``summary`` and ``stats``).
+
+.. sourcecode:: console
+
+    ~/ns-3-dev/$ ./ns3 run sample-rng-plot.py --memray
+    Writing profile results into memray.output
+    Memray WARNING: Correcting symbol for aligned_alloc from 0x7fd97023c890 to 0x7fd97102fce0
+    [memray] Successfully generated profile results.
+
+    You can now generate reports from the stored allocation records.
+    Some example commands to generate reports:
+
+    /usr/bin/python3 -m memray flamegraph memray.output
+    ~/ns-3-dev$ /usr/bin/python3 -m memray stats memray.output
+       Total allocations:
+             5364235
+
+       Total memory allocated:
+             10.748GB
+
+       Histogram of allocation size:
+             min: 0.000B
+             ----------------------------------------------
+             < 8.000B   :  264149 |||
+             < 78.000B  : 2051906 |||||||||||||||||||||||
+             < 699.000B : 2270941 |||||||||||||||||||||||||
+             < 6.064KB  :  608993 |||||||
+             < 53.836KB :  165307 ||
+             < 477.912KB:    2220 |
+             < 4.143MB  :     511 |
+             < 36.779MB :     188 |
+             < 326.492MB:      19 |
+             <=2.830GB  :       1 |
+             ----------------------------------------------
+             max: 2.830GB
+
+       Allocator type distribution:
+              MALLOC: 4647765
+              CALLOC: 435525
+              REALLOC: 277736
+              POSIX_MEMALIGN: 2686
+              MMAP: 523
+
+       Top 5 largest allocating locations (by size):
+             - include:/usr/local/lib/python3.10/dist-packages/cppyy/__init__.py:243 -> 8.814GB
+             - <stack trace unavailable> -> 746.999MB
+             - show:~/.local/lib/python3.10/site-packages/matplotlib/backends/backend_gtk4.py:340 -> 263.338MB
+             - load_library:/usr/local/lib/python3.10/dist-packages/cppyy/__init__.py:235 -> 245.684MB
+             - __init__:/usr/lib/python3.10/ctypes/__init__.py:374 -> 225.797MB
+
+       Top 5 largest allocating locations (by number of allocations):
+             - include:/usr/local/lib/python3.10/dist-packages/cppyy/__init__.py:243 -> 2246145
+             - show:~/.local/lib/python3.10/site-packages/matplotlib/backends/backend_gtk4.py:340 -> 1264614
+             - <stack trace unavailable> -> 1098543
+             - __init__:~/.local/lib/python3.10/site-packages/matplotlib/backends/backend_gtk4.py:61 -> 89466
+             - run:/usr/lib/python3/dist-packages/gi/overrides/Gio.py:42 -> 79582
 
 
 Performance Profilers
@@ -393,8 +466,8 @@ Performance Profilers
 
 .. _Perf : https://perf.wiki.kernel.org/index.php/Tutorial
 .. _Hotspot : https://github.com/KDAB/hotspot
-.. _AMD uProf : https://developer.amd.com/amd-uprof/
-.. _Intel VTune : https://www.intel.com/content/www/us/en/develop/documentation/get-started-with-vtune/top.html
+.. _AMD uProf : https://www.amd.com/en/developer/uprof.html
+.. _Intel VTune : https://www.intel.com/content/www/us/en/docs/vtune-profiler/get-started-guide/2023-1/overview.html
 .. _Windows Performance Toolkit : https://docs.microsoft.com/en-us/windows-hardware/test/wpt/
 .. _Sysprof : https://wiki.gnome.org/Apps/Sysprof
 .. _Oprofile : https://oprofile.sourceforge.io/faq/
@@ -402,19 +475,180 @@ Performance Profilers
 
 Performance profilers are programs that collect runtime information and help to
 identify performance bottlenecks. In some cases, they can point out hotspots
-and suggest solutions. 
+and suggest solutions.
 
-There are many tools to profile your program, including: 
+There are many tools to profile your program, including:
 
 * profilers from CPU manufacturers, such as `AMD uProf`_ and `Intel VTune`_
 * profilers from the operating systems, such as Linux's `Perf`_ and `Windows Performance Toolkit`_
-  
+
   * `Perf`_ also has a few graphical user interfaces available, being `Hotspot`_ one of them
 * instrumented compilation and auxiliary tools provided by compilers, such as `Gprof`_
-* third-party tools, such as `Sysprof`_ and `Oprofile`_ 
+* third-party tools, such as `Sysprof`_ and `Oprofile`_
 
 An overview on how to use `Perf`_ with `Hotspot`_, `AMD uProf`_ and
 `Intel VTune`_ is provided in the following sections.
+
+.. _Profiling and optimization :
+
+Profiling and optimization
+++++++++++++++++++++++++++
+
+While profilers will help point out interest hotspots, they won't help fixing the issues.
+At least for now...
+
+After profiling, optimization should be done following the Pareto principle.
+Focus first on least amount of work that can provide most benefits.
+Let us see an example, based on ``lte-frequency-reuse``. In the example
+below you will see a flamegraph generated from the CPU-``cycles`` metrics
+collected by perf for this LTE example.
+
+.. image:: figures/perf-lte-frequency-reuse.png
+
+The vertical axis contain stacked bars. Every bar corresponds to a function.
+The stack itself represents the call stack (when a function call other,
+and other, etc). The width of each bar corresponds to the time it takes to
+execute the function itself and the functions it calls (bars on top of it).
+This is where we start looking for bottlenecks. Start looking at widest
+columns at the top, and move down. As an example, we can select
+``LteChunkProcessor::End()`` (highlighted in purple).
+
+.. image:: figures/perf-chunk-processor.png
+
+If we click on the ``LteChunkProcessor::End()``, we have a closer view of
+where it is actually spending time on. We can see many bars related to callback
+indirections. Note that each  bar is slightly shorter and offset to the right.
+This small difference is the overhead of each function call. When everything
+is added together, it corresponds to about 35% of total time of
+``LteChunkProcessor::End()``. Yes, callbacks are really expensive,
+even in optimized builds. Now, let us take a look at the big gap and big
+``LteAmc`` function being called by this callback.
+
+.. image:: figures/perf-detail.png
+
+Now that we are closed to the top of the stack, we have a better idea of
+what is actually happening and can optimize more easily.
+
+For example, notice that about 14% of ``LteAmc::CreateCqiFeedbacks()`` is
+spent on itself (gap on top of bar). This usually means one of the following:
+
+- many conditional operations (if-else, switches), causing instruction cache-misses or pipeline stalls in case of wrong branch prediction
+- accessing data in erratic patterns, causing data cache-misses
+- waiting for a value to be computed at a congested CPU unit (e.g. slow division, trigonometric), causing pipeline stalls
+- a lot of actual work, also known as retired instructions
+
+To check which case it really is, instead of CPU-``cycles``, one can collect complementary metrics
+such as ``cache-misses``, ``branch-misses``, ``stalled-cycles-frontend``, ``stalled-cycles-backend``.
+It is easy to spot which one of them is the actual culprit, because its bar will be wider.
+After figuring out the issue, you need to look at the code to locate the source of the issue.
+Some profilers, such as `Intel VTune`_ and `AMD uProf`_ can give you the rough location of the
+instructions (line of code) causing these misses and stalls.
+
+We also see that 86% of the time is spent elsewhere. In LteMiErrorModel, and some vector related calls.
+One of these vector calls is ``push_back``, which takes incredible 30% of the time.
+Now let us look at the code to see where we can improve it.
+
+.. sourcecode:: cpp
+
+    std::vector<int>
+    LteAmc::CreateCqiFeedbacks(const SpectrumValue& sinr, uint8_t rbgSize)
+    {
+        NS_LOG_FUNCTION(this);
+
+        std::vector<int> cqi;
+
+        if (m_amcModel == MiErrorModel)
+        {
+            NS_LOG_DEBUG(this << " AMC-VIENNA RBG size " << (uint16_t)rbgSize);
+            NS_ASSERT_MSG(rbgSize > 0, " LteAmc-Vienna: RBG size must be greater than 0");
+            std::vector<int> rbgMap;
+            int rbId = 0;
+            for (auto it = sinr.ConstValuesBegin(); it != sinr.ConstValuesEnd(); it++)
+            {
+                /// WE CAN CUT 30% OF TIME BY AVOIDING THESE REALLOCATIONS WITH rbgMap.resize(rbgSize) AT BEGINNING
+                /// THEN USING std::iota(rbgMap.begin(), rbgMap.end(),rbId+1-rbgSize) INSIDE THE NEXT IF
+                rbgMap.push_back(rbId++);
+                if ((rbId % rbgSize == 0) || ((it + 1) == sinr.ConstValuesEnd()))
+                {
+                    uint8_t mcs = 0;
+                    TbStats_t tbStats;
+                    while (mcs <= 28)
+                    {
+                        HarqProcessInfoList_t harqInfoList;
+                        tbStats = LteMiErrorModel::GetTbDecodificationStats(
+                            sinr,
+                            rbgMap,
+                            (uint16_t)GetDlTbSizeFromMcs(mcs, rbgSize) / 8, /// DIVISIONS ARE EXPENSIVE. OPTIMIZER WILL
+                                                                            /// REPLACE THIS TRIVIAL CASE WITH >> 3,
+                                                                            /// BUT THIS ISN'T ALWAYS THE CASE.
+                                                                            /// IF THE DIVISION IS BY A LOOP INVARIANT,
+                                                                            /// THEN COMPUTE ITS INVERSE OUTSIDE
+                                                                            /// THE LOOP TO REPLACE THE DIVISION WITH
+                                                                            /// A MULTIPLICATION.
+                            mcs,
+                            harqInfoList);
+                        if (tbStats.tbler > 0.1)
+                        {
+                            break;
+                        }
+                        mcs++;
+                    }
+                    if (mcs > 0)
+                    {
+                        mcs--;
+                    }
+                    NS_LOG_DEBUG(this << "\t RBG " << rbId << " MCS " << (uint16_t)mcs << " TBLER "
+                                      << tbStats.tbler);
+                    int rbgCqi = 0;
+                    if ((tbStats.tbler > 0.1) && (mcs == 0))
+                    {
+                        rbgCqi = 0; // any MCS can guarantee the 10 % of BER
+                    }
+                    else if (mcs == 28)
+                    {
+                        rbgCqi = 15; // all MCSs can guarantee the 10 % of BER
+                    }
+                    else
+                    {
+                        double s = SpectralEfficiencyForMcs[mcs];
+                        rbgCqi = 0;
+                        while ((rbgCqi < 15) && (SpectralEfficiencyForCqi[rbgCqi + 1] < s))
+                        {
+                            ++rbgCqi;
+                        }
+                    }
+                    NS_LOG_DEBUG(this << "\t MCS " << (uint16_t)mcs << "-> CQI " << rbgCqi);
+                    // fill the cqi vector (per RB basis)
+                    /// WE CAN CUT 30% OF TIME BY AVOIDING THESE REALLOCATIONS WITH cqi.resize(cqi.size()+rbgSize)
+                    /// THEN std::fill(cqi.rbegin(), cqi.rbegin()+rbgSize, rbgCqi)
+                    for (uint8_t j = 0; j < rbgSize; j++)
+                    {
+                        cqi.push_back(rbgCqi);
+                    }
+                    rbgMap.clear();
+                }
+            }
+        }
+
+        return cqi;
+    }
+
+
+Try to explore by yourself with the interactive flamegraph below
+(only available for html-based documentation).
+
+.. raw:: html
+    :file: figures/perf.svg
+
+Note: interactive flamegraph SVGs were generated with `perf.data` output exported by Linux Perf,
+then transformed to text and finally rendered as SVG.
+
+.. sourcecode:: console
+
+    git clone https://github.com/brendangregg/FlameGraph
+    ./FlameGraph/stackcollapse-perf.pl perf.data > perf.folded
+    ./FlameGraph/flamegraph.pl perf.folded --width=800 > perf.svg
+
 
 .. _Linux Perf and Hotspot GUI :
 
@@ -422,29 +656,29 @@ Linux Perf and Hotspot GUI
 ++++++++++++++++++++++++++
 
 `Perf`_ is the kernel tool to measure performance of the Linux kernel,
-drivers and user-space applications. 
+drivers and user-space applications.
 
 Perf tracks some performance events, being some of the most important for performance:
 
 * cycles
-  
+
   * Clocks (time) spent running.
 * cache-misses
-  
-  * When either data or instructions were not in the L1/L2 caches, requiring 
+
+  * When either data or instructions were not in the L1/L2 caches, requiring
     a L3 or memory access.
 * branch-misses
-  
+
   * How many branch instructions were mispredicted.
-    Mispredictions causes the CPU to stall and clean the pipeline, 
+    Mispredictions causes the CPU to stall and clean the pipeline,
     slowing down the program.
 * stalled-cycles-frontend
-  
+
   * Cycles wasted by the processor waiting for the next instruction,
     usually due to instruction cache miss or mispredictions.
     Starves the CPU pipeline of instructions and slows down the program.
 * stalled-cycles-backend
-  
+
   * Cycles wasted waiting for pipeline resources to finish their work.
     Usually waiting for memory read/write, or executing long-latency instructions.
 
@@ -458,13 +692,70 @@ to the ``perf.data`` output file.
 
     ~/ns-3-dev$ ./ns3 run "wifi-he-network --simulationTime=0.3 --frequency=5 --useRts=1 --minExpectedThroughput=6 --maxExpectedThroughput=745" --command-template "perf record -o ./perf.data --call-graph dwarf --event cycles,cache-misses,branch-misses --sample-cpu %s" --no-build
 
+For ease of use, ``ns3`` also provides the ``--perf`` run option, that
+include the recommended settings.
 
-`Hotspot`_ is a GUI for Perf, that makes performance profiling more 
-enjoyable and productive. It can parse the ``perf.data`` and show in 
+.. sourcecode:: console
+
+    ~/ns-3-dev$ ./ns3 run "wifi-he-network --simulationTime=0.3 --frequency=5 --useRts=1 --minExpectedThroughput=6 --maxExpectedThroughput=745" --perf --no-build
+
+When running for the first time, you may receive the following error:
+
+.. sourcecode:: console
+
+    ~/ns-3-dev$ ./ns3 run "wifi-he-network --simulationTime=0.3 --frequency=5 --useRts=1 --minExpectedThroughput=6 --maxExpectedThroughput=745" --perf --no-build
+    Error:
+    Access to performance monitoring and observability operations is limited.
+    Consider adjusting /proc/sys/kernel/perf_event_paranoid setting to open
+    access to performance monitoring and observability operations for processes
+    without CAP_PERFMON, CAP_SYS_PTRACE or CAP_SYS_ADMIN Linux capability.
+    More information can be found at 'Perf events and tool security' document:
+    https://www.kernel.org/doc/html/latest/admin-guide/perf-security.html
+    perf_event_paranoid setting is 1:
+      -1: Allow use of (almost) all events by all users
+          Ignore mlock limit after perf_event_mlock_kb without CAP_IPC_LOCK
+    >= 0: Disallow raw and ftrace function tracepoint access
+    >= 1: Disallow CPU event access
+    >= 2: Disallow kernel profiling
+    To make the adjusted perf_event_paranoid setting permanent preserve it
+    in /etc/sysctl.conf (e.g. kernel.perf_event_paranoid = <setting>)
+    Command 'build/examples/wireless/ns3-dev-wifi-he-network-default record --call-graph dwarf -a -e cache-misses,branch-misses,cpu-cycles,instructions,context-switches build/examples/wireless/ns3-dev-wifi-he-network-default -n=100' returned non-zero exit status 255.
+
+This error is related to lacking permissions to access performance events from the kernel and CPU.
+As said in the error, permissions can be granted for the current session
+by changing the ``perf_event_paranoid`` setting with ``echo 0 > /proc/sys/kernel/perf_event_paranoid``.
+This change can be made permanent by changing the setting in ``/etc/sysctl.conf``, but
+this is not recommended. Administrative permissions (``sudo su``) are required in both cases.
+
+After the program finishes, it will print recording statistics.
+
+.. sourcecode:: console
+
+    MCS value               Channel width           GI                      Throughput
+    0                       20 MHz                  3200 ns                 6.01067 Mbit/s
+    0                       20 MHz                  1600 ns                 5.936 Mbit/s
+    ...
+    11                      160 MHz                 1600 ns                 493.397 Mbit/s
+    11                      160 MHz                 800 ns                  534.016 Mbit/s
+    [ perf record: Woken up 9529 times to write data ]
+    Warning:
+    Processed 517638 events and lost 94 chunks!
+
+    Check IO/CPU overload!
+
+    Warning:
+    1 out of order events recorded.
+    [ perf record: Captured and wrote 2898,307 MB perf.data (436509 samples) ]
+
+
+Results saved in ``perf.data`` can be reviewed with the ``perf report`` command.
+
+`Hotspot`_ is a GUI for Perf, that makes performance profiling more
+enjoyable and productive. It can parse the ``perf.data`` and show in
 a more friendly way.
 
 To record the same perf.data from Hotspot directly, fill the fields
-for working directory, path to the executable, arguments, perf 
+for working directory, path to the executable, arguments, perf
 events to track and output directory for the ``perf.data``.
 Then run to start recording.
 
@@ -475,7 +766,7 @@ image.
 
 .. image:: figures/hotspot-cycles.png
 
-The data is also presented in a tabular format in the bottom-up, 
+The data is also presented in a tabular format in the bottom-up,
 top-down and caller/callee tabs (top left of the screen).
 
 .. image:: figures/hotspot-top-down.png
@@ -490,14 +781,14 @@ Hotspot was used to identify performance bottlenecks in multiple occasions:
 #.  ``wifi-primary-channels`` test suite was extremely slow due to unnecessary RF processing.
     The adopted solution was to replace the filtering step of the entire channel to just the desired
     sub-band, and assuming sub-bands are uniformly sized, saving multiplications in the integral
-    used to compute the power of each sub-band. This resulted in a 6x speedup with 
-    ``./ns3 run "test-runner --fullness=TAKES_FOREVER --test-name=wifi-primary-channels"``. 
+    used to compute the power of each sub-band. This resulted in a 6x speedup with
+    ``./ns3 run "test-runner --fullness=TAKES_FOREVER --test-name=wifi-primary-channels"``.
     Hotspot was used along with AMD uProf to track this and other bottlenecks in `issue 426`_.
 
 #.  ``WifiMacQueue::TtlExceeded`` dereferenced data out of cache when calling Simulator::Now().
     The adopted solution was to move Simulator::Now() out of TtlExceeded and reuse the value
     and inlining TtlExceeded. This resulted in a ~1.20x speedup with the test suite (``./test.py -d``).
-    Hotspot was used along with AMD uProf to track this and other bottlenecks in `issue 280`_ 
+    Hotspot was used along with AMD uProf to track this and other bottlenecks in `issue 280`_
     and merge request `MR681`_.
 
 #.  MpduAggregator and MsduAggregator required an expensive attribute lookup to get the maximum sizes
@@ -506,13 +797,35 @@ Hotspot was used to identify performance bottlenecks in multiple occasions:
     and inlining TtlExceeded. This resulted in a ~1.02x speedup with the test suite (``./test.py -d``).
     More details on: merge requests `MR681`_ and `MR685`_.
 
+Perf on WSL
+~~~~~~~~~~~
+
+WSLv1 cannot use perf due to the lack of the linux kernel and its performance counters.
+
+WSLv2 users need to manually build perf to profile their programs,
+which can be accomplished with the following commands:
+
+.. sourcecode:: console
+
+    sudo apt install git flex bison libdwarf-dev libelf-dev libnuma-dev \
+             libunwind-dev libnewt-dev libdwarf++0 libelf++0 libdw-dev \
+             libbfb0-dev systemtap-sdt-dev libssl-dev libperl-dev \
+             python-dev-is-python3 binutils-dev libiberty-dev libzstd-dev \
+             libcap-dev libbabeltrace-dev libpfm4-dev libtraceevent-dev pkg-config
+    git clone https://github.com/microsoft/WSL2-Linux-Kernel --depth 1
+    cd WSL2-Linux-Kernel/tools/perf
+    make -j8
+    sudo cp perf /usr/local/bin
+
+Note that hardware `performance counters <https://github.com/microsoft/WSL/issues/4678>`_
+are only available in Windows 11.
 
 AMD uProf
 +++++++++
 
-`AMD uProf`_ works much like `Linux Perf and Hotspot GUI`_, but 
+`AMD uProf`_ works much like `Linux Perf and Hotspot GUI`_, but
 is available in more platforms (Linux, Windows and BSD) using AMD
-processors. Differently from Perf, it provides more performance 
+processors. Differently from Perf, it provides more performance
 trackers for finer analysis.
 
 To use it, open uProf then click to profile an application. If you
@@ -522,11 +835,11 @@ Configurations`` section.
 
 .. image:: figures/uprof-start.png
 
-Fill the fields with the application path, the arguments and 
-the working directory. 
+Fill the fields with the application path, the arguments and
+the working directory.
 
-You may need to add the LD_LIBRARY_PATH environment variable 
-(or PATH on Windows), pointing it to the library output 
+You may need to add the LD_LIBRARY_PATH environment variable
+(or PATH on Windows), pointing it to the library output
 directory (e.g. ``ns-3-dev/build/lib``).
 
 Then click next:
@@ -537,29 +850,29 @@ Now select custom events and pick the events you want.
 
 The recommended ones for performance profiling are:
  * CYCLES_NOT_IN_HALT
-   
+
    * Clocks (time) spent running.
  * RETIRED_INST
-  
+
    * How many instructions were completed.
    * These do not count mispredictions, stalls, etc.
    * Instructions per clock (IPC) = RETIRED_INST / CYCLES_NOT_IN_HALT
  * RETIRED_BR_INST_MISP
-  
+
    * How many branch instructions were mispredicted.
-   * Mispredictions causes the CPU to stall and clean the pipeline, 
+   * Mispredictions causes the CPU to stall and clean the pipeline,
      slowing down the program.
- * L2_CACHE_MISS.FROM_L1_IC_MISS 
-  
-   * L2 cache misses caused by instruction L1 cache misses. 
+ * L2_CACHE_MISS.FROM_L1_IC_MISS
+
+   * L2 cache misses caused by instruction L1 cache misses.
    * Results in L3/memory accesses due to missing instructions in L1/L2.
- * L2_CACHE_MISS.FROM_L1_DC_MISS 
-  
-   * L2 cache misses caused by data L1 cache misses. 
+ * L2_CACHE_MISS.FROM_L1_DC_MISS
+
+   * L2 cache misses caused by data L1 cache misses.
    * Results in L3/memory accesses due to missing instructions in L1/L2
  * MISALIGNED_LOADS
-   
-   * Loads not aligned with processor words. 
+
+   * Loads not aligned with processor words.
    * Might result in additional cache and memory accesses.
 
 .. image:: figures/uprof-select-events.png
@@ -569,14 +882,14 @@ Now click in advanced options to enable collection of the call stack.
 .. image:: figures/uprof-collect-callstack.png
 
 Then click ``Start Profile`` and wait for the program to end.
-After it finishes you will be greeted with a hotspot summary screen, 
-but the ``Analyze`` tab (top of the screen) has sub-tabs with more 
+After it finishes you will be greeted with a hotspot summary screen,
+but the ``Analyze`` tab (top of the screen) has sub-tabs with more
 relevant information.
 
-In the following image the metrics are shown per module, including the 
+In the following image the metrics are shown per module, including the
 C library (libc.so.6) which provides the ``malloc`` and ``free`` functions.
 Values can be shown in terms of samples or percentages for easier reading
-and to decide where to optimize. 
+and to decide where to optimize.
 
 .. image:: figures/uprof-stats.png
 
@@ -597,23 +910,23 @@ Here are a few cases where AMD uProf was used to identify performance bottleneck
 #.  ``wifi-primary-channels`` test suite was extremely slow due to unnecessary RF processing.
     The adopted solution was to replace the filtering step of the entire channel to just the desired
     sub-band, and assuming sub-bands are uniformly sized, saving multiplications in the integral
-    used to compute the power of each sub-band. This resulted in a 6x speedup with 
-    ``./ns3 run "test-runner --fullness=TAKES_FOREVER --test-name=wifi-primary-channels"``. 
+    used to compute the power of each sub-band. This resulted in a 6x speedup with
+    ``./ns3 run "test-runner --fullness=TAKES_FOREVER --test-name=wifi-primary-channels"``.
     More details on: `issue 426`_ and merge request `MR677`_.
 
 #.  Continuing the work on ``wifi-primary-channels`` test suite, profiling showed an excessive
-    number of cache misses in ``InterferenceHelper::GetNextPosition``. 
+    number of cache misses in ``InterferenceHelper::GetNextPosition``.
     This function searches for an iterator on a map, which is very fast
     if the map is small and fits in the cache, which was not the case. After reviewing the code,
     it was noticed in most cases this call was unnecessary as the iterator was already known.
-    The adopted solution was to reuse the iterator whenever possible. 
-    This resulted in a 1.78x speedup on top of the previous 6x with 
+    The adopted solution was to reuse the iterator whenever possible.
+    This resulted in a 1.78x speedup on top of the previous 6x with
     ``./ns3 run "test-runner --fullness=TAKES_FOREVER --test-name=wifi-primary-channels"``.
     More details on: `issue 426`_ and merge requests `MR677`_ and `MR680`_.
 
-#.  Position-Independent Code libraries (``-fPIC``) have an additional layer of indirection that increases 
+#.  Position-Independent Code libraries (``-fPIC``) have an additional layer of indirection that increases
     instruction cache misses. The adopted solution was to disable `semantic interposition`_ with flag
-    ``-fno-semantic-interposition`` on GCC. This is the default setting on Clang. This results in 
+    ``-fno-semantic-interposition`` on GCC. This is the default setting on Clang. This results in
     approximately 1.14x speedup with ``./test.py -d``. More details on: `MR777`_.
 
 Note: all speedups above were measured on the same machine. Results may differ based on clock speeds,
@@ -622,39 +935,39 @@ cache sizes, number of cores, memory bandwidth and latency, storage throughput a
 Intel VTune
 +++++++++++
 
-`Intel VTune`_ works much like `Linux Perf and Hotspot GUI`_, but 
+`Intel VTune`_ works much like `Linux Perf and Hotspot GUI`_, but
 is available in more platforms (Linux, Windows and Mac) using Intel
-processors. Differently from Perf, it provides more performance 
+processors. Differently from Perf, it provides more performance
 trackers for finer analysis.
 
-When you open the program, you will be greeted by the landing page 
+When you open the program, you will be greeted by the landing page
 shown in the following image. To start a new profiling project, click
-in the ``Configure Analysis`` button. If you already have a project, 
-right-click the entry and click to configure analysis to reuse the 
+in the ``Configure Analysis`` button. If you already have a project,
+right-click the entry and click to configure analysis to reuse the
 settings.
 
 .. image:: figures/vtune-landing.png
 
 A configuration page will open, where you can fill the fields with
-the path to the program, arguments, and set working directory and 
-environment variables. 
+the path to the program, arguments, and set working directory and
+environment variables.
 
 Note: in this example on Windows using MinGW,
-we need to define the ``PATH`` environment variable with the paths 
-to both ``~/ns-3-dev/build/lib`` and the MinGW binaries folder 
+we need to define the ``PATH`` environment variable with the paths
+to both ``~/ns-3-dev/build/lib`` and the MinGW binaries folder
 (``~/msys64/mingw64/bin``), which contains essential libraries.
-On Linux-like systems you will need to define the 
+On Linux-like systems you will need to define the
 ``LD_LIBRARY_PATH`` environment variable instead of ``PATH``.
 
 Clicking on the ``Performance Snapshot`` shows the different profiling
-options. 
+options.
 
 .. image:: figures/vtune-configure.png
 
-If executed as is, a quicker profiling will be executed to 
+If executed as is, a quicker profiling will be executed to
 determine what areas should be profiled with more details.
-For the specific example, it is indicated that there are 
-microarchitectural bottlenecks and low parallelism 
+For the specific example, it is indicated that there are
+microarchitectural bottlenecks and low parallelism
 (not a surprise since ns-3 is single-threaded).
 
 .. image:: figures/vtune-perf-snapshot.png
@@ -678,7 +991,7 @@ mispredictions), bad speculation, cache misses, unused load ports,
 and more.
 
 The stats for the wifi module are shown below. The retiring
-metric indicates about 40% of dispatched instructions are 
+metric indicates about 40% of dispatched instructions are
 executed. The diagram on the right shows the bottleneck is
 in the front-end of the pipeline (red), due to high
 instruction cache misses, translation lookaside buffer (TLB)
@@ -686,10 +999,10 @@ overhead and unknown branches (most likely callbacks).
 
 .. image:: figures/vtune-uarch-wifi-stats.png
 
-The stats for the core module are shown below. 
+The stats for the core module are shown below.
 More specifically for the ns3::Object::DoGetObject function.
 Metrics indicates about 63% of bad speculations.
-The diagram on the right shows that there are bottlenecks 
+The diagram on the right shows that there are bottlenecks
 both in the front-end and due to bad speculation (red).
 
 .. image:: figures/vtune-uarch-core-stats.png
@@ -703,7 +1016,7 @@ System calls profilers
 .. _procmon : https://docs.microsoft.com/en-us/sysinternals/downloads/procmon
 
 System call profilers collect information on which system
-calls were made by a program, how long they took to be 
+calls were made by a program, how long they took to be
 fulfilled and how many of them resulted in errors.
 
 There are many system call profilers, including `dtrace`_, `strace`_ and `procmon`_.
@@ -714,8 +1027,8 @@ Strace
 ++++++
 
 
-The `strace`_ is a system calls (syscalls) profiler for Linux. It can filter 
-specific syscalls, or gather stats during the execution. 
+The `strace`_ is a system calls (syscalls) profiler for Linux. It can filter
+specific syscalls, or gather stats during the execution.
 
 To collect statistics, use ``strace -c``:
 
@@ -734,10 +1047,10 @@ To collect statistics, use ``strace -c``:
     ------ ----------- ----------- --------- --------- ----------------
     100.00    0.011515           8      1378       251 total
 
-In the example above, the syscalls are listed in the right, after 
+In the example above, the syscalls are listed in the right, after
 the time spent on each syscall, number of calls and errors.
 
-The errors can be caused due to multiple reasons and may not 
+The errors can be caused due to multiple reasons and may not
 be a problem. To check if they were problems, strace can log the
 syscalls with ``strace -o calls.log``:
 
@@ -750,7 +1063,7 @@ syscalls with ``strace -o calls.log``:
     11                      160 MHz                 800 ns                  524.459 Mbit/s
 
 
-Looking at the ``calls.log`` file, we can see different sections. In the 
+Looking at the ``calls.log`` file, we can see different sections. In the
 following section, the example is executed (``execve``), architecture is checked (``arch_prctl``),
 memory is mapped for execution (``mmap``) and LD_PRELOAD use is checked.
 
@@ -772,14 +1085,14 @@ Then the program searches for the wifi module library and fails multiple times (
     openat(AT_FDCWD, "~/ns-3-dev/build/lib/x86_64/libns3-dev-wifi.so", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
     newfstatat(AT_FDCWD, "~/ns-3-dev/build/lib/x86_64", 0x7ffff8d62c80, 0) = -1 ENOENT (No such file or directory)
 
-The library is finally found and its header is read: 
+The library is finally found and its header is read:
 
 .. sourcecode:: console
 
     openat(AT_FDCWD, "~/ns-3-dev/build/lib/libns3-dev-wifi.so", O_RDONLY|O_CLOEXEC) = 3
     read(3, "\177ELF\2\1\1\3\0\0\0\0\0\0\0\0\3\0>\0\1\0\0\0py\30\0\0\0\0\0"..., 832) = 832
 
-Then other modules that wifi depends on are loaded, then execution of the program continues to the main 
+Then other modules that wifi depends on are loaded, then execution of the program continues to the main
 function of the simulation.
 
 Strace was used to track down issues found while running the ``lena-radio-link-failure`` example.
@@ -802,8 +1115,8 @@ Its ``strace -c`` table was the following:
     100,00    0,781554           1    411681       951 total
 
 Notice the number of ``openat``, ``write``, ``close`` and ``lseek`` calls
-are much more frequent than the other calls. These mean 
-``lena-radio-link-failure`` is opening, then seeking, then writing, 
+are much more frequent than the other calls. These mean
+``lena-radio-link-failure`` is opening, then seeking, then writing,
 then closing at least one file handler.
 
 Using ``strace``, we can easily find the most frequently used file handlers.
@@ -835,21 +1148,21 @@ Using ``strace``, we can easily find the most frequently used file handlers.
 
 With the name of the files, we can look at the code that manipulates them.
 
-The issue above was found in `MR777`_, were performance for some LTE examples 
-regressed for no apparent reason. The flame graph below, produced by `AMD uProf`_, 
-contains four large columns/"flames" in red, which 
+The issue above was found in `MR777`_, were performance for some LTE examples
+regressed for no apparent reason. The flame graph below, produced by `AMD uProf`_,
+contains four large columns/"flames" in red, which
 correspond to the ``write``, ``openat``, ``close`` and ``lseek`` syscalls.
 
 .. image:: figures/uprof-strace-lte.png
 
-Upon closer inspection, these syscalls take a long time to complete due to 
+Upon closer inspection, these syscalls take a long time to complete due to
 the underlying filesystem of the machine running the example (NTFS mount
-using the ntfs-3g FUSE filesystem). In other words, the bottleneck only 
-exists when running the example in slow file systems 
-(e.g. FUSE and network file systems). 
+using the ntfs-3g FUSE filesystem). In other words, the bottleneck only
+exists when running the example in slow file systems
+(e.g. FUSE and network file systems).
 
 The merge request `MR814`_ addressed the issue by keeping the files open
-throughout the simulation. That alone resulted in a 1.75x speedup. 
+throughout the simulation. That alone resulted in a 1.75x speedup.
 
 
 Compilation Profilers
@@ -859,7 +1172,7 @@ Compilation profilers can help identifying which steps of the compilation
 are slowing it down. These profilers are built into the compilers themselves,
 only requiring third-party tools to consolidate the results.
 
-The GCC feature is mentioned and exemplified, but is not the recommended 
+The GCC feature is mentioned and exemplified, but is not the recommended
 compilation profiling method. For that, Clang is recommended.
 
 GCC
@@ -873,43 +1186,45 @@ output for a file is shown below. The line of ``---`` was inserted for clarity.
 
 .. sourcecode:: console
 
-  Time variable                                  usr           sys          wall               GGC
-  phase setup                        :   0.00 (  0%)   0.00 (  0%)   0.01 (  1%)    1478 kB (  2%)
-  phase parsing                      :   0.31 ( 46%)   0.17 ( 85%)   0.48 ( 55%)   55432 kB ( 71%)
-  phase lang. deferred               :   0.03 (  4%)   0.00 (  0%)   0.03 (  3%)    4287 kB (  5%)
-  phase opt and generate             :   0.32 ( 48%)   0.03 ( 15%)   0.35 ( 40%)   16635 kB ( 21%)
-  phase last asm                     :   0.01 (  1%)   0.00 (  0%)   0.01 (  1%)     769 kB (  1%)
-  ------------------------------------------------------------------------------------------------
-  |name lookup                       :   0.05 (  7%)   0.02 ( 10%)   0.04 (  5%)    2468 kB (  3%)
-  |overload resolution               :   0.05 (  7%)   0.00 (  0%)   0.05 (  6%)    4217 kB (  5%)
-  dump files                         :   0.00 (  0%)   0.00 (  0%)   0.01 (  1%)       0 kB (  0%)
-  callgraph construction             :   0.01 (  1%)   0.00 (  0%)   0.01 (  1%)    2170 kB (  3%)
+  Time variable                      usr           sys          wall               GGC
+  phase setup            :   0.00 (  0%)   0.00 (  0%)   0.01 (  1%)    1478 kB (  2%)
+  phase parsing          :   0.31 ( 46%)   0.17 ( 85%)   0.48 ( 55%)   55432 kB ( 71%)
+  phase lang. deferred   :   0.03 (  4%)   0.00 (  0%)   0.03 (  3%)    4287 kB (  5%)
+  phase opt and generate :   0.32 ( 48%)   0.03 ( 15%)   0.35 ( 40%)   16635 kB ( 21%)
+  phase last asm         :   0.01 (  1%)   0.00 (  0%)   0.01 (  1%)     769 kB (  1%)
+  ------------------------------------------------------------------------------------
+  |name lookup           :   0.05 (  7%)   0.02 ( 10%)   0.04 (  5%)    2468 kB (  3%)
+  |overload resolution   :   0.05 (  7%)   0.00 (  0%)   0.05 (  6%)    4217 kB (  5%)
+  dump files             :   0.00 (  0%)   0.00 (  0%)   0.01 (  1%)       0 kB (  0%)
+  callgraph construction :   0.01 (  1%)   0.00 (  0%)   0.01 (  1%)    2170 kB (  3%)
   ...
-  preprocessing                      :   0.05 (  7%)   0.06 ( 30%)   0.10 ( 11%)    1751 kB (  2%)
-  parser (global)                    :   0.06 (  9%)   0.03 ( 15%)   0.07 (  8%)   16303 kB ( 21%)
-  parser struct body                 :   0.06 (  9%)   0.04 ( 20%)   0.08 (  9%)   12525 kB ( 16%)
-  parser enumerator list             :   0.01 (  1%)   0.00 (  0%)   0.00 (  0%)     112 kB (  0%)
-  parser function body               :   0.02 (  3%)   0.02 ( 10%)   0.02 (  2%)    3039 kB (  4%)
-  parser inl. func. body             :   0.03 (  4%)   0.00 (  0%)   0.01 (  1%)    2024 kB (  3%)
-  parser inl. meth. body             :   0.02 (  3%)   0.01 (  5%)   0.06 (  7%)    5792 kB (  7%)
-  template instantiation             :   0.09 ( 13%)   0.01 (  5%)   0.13 ( 15%)   12274 kB ( 16%)
+  preprocessing          :   0.05 (  7%)   0.06 ( 30%)   0.10 ( 11%)    1751 kB (  2%)
+  parser (global)        :   0.06 (  9%)   0.03 ( 15%)   0.07 (  8%)   16303 kB ( 21%)
+  parser struct body     :   0.06 (  9%)   0.04 ( 20%)   0.08 (  9%)   12525 kB ( 16%)
+  parser enumerator list :   0.01 (  1%)   0.00 (  0%)   0.00 (  0%)     112 kB (  0%)
+  parser function body   :   0.02 (  3%)   0.02 ( 10%)   0.02 (  2%)    3039 kB (  4%)
+  parser inl. func. body :   0.03 (  4%)   0.00 (  0%)   0.01 (  1%)    2024 kB (  3%)
+  parser inl. meth. body :   0.02 (  3%)   0.01 (  5%)   0.06 (  7%)    5792 kB (  7%)
+  template instantiation :   0.09 ( 13%)   0.01 (  5%)   0.13 ( 15%)   12274 kB ( 16%)
   ...
-  symout                             :   0.01 (  1%)   0.00 (  0%)   0.02 (  2%)    8114 kB ( 10%)
+  symout                 :   0.01 (  1%)   0.00 (  0%)   0.02 (  2%)    8114 kB ( 10%)
   ...
-  TOTAL                              :   0.67          0.20          0.88          78612 kB
+  TOTAL                  :   0.67          0.20          0.88          78612 kB
 
 In the table above, the first few lines show the five main compilations steps: ``setup``,
-``parsing``, ``lang. deferred`` (C++ specific transformations), 
-``opt(imize) and generate (code)``, ``last asm`` (produce binary code). 
+``parsing``, ``lang. deferred`` (C++ specific transformations),
+``opt(imize) and generate (code)``, ``last asm`` (produce binary code).
 
 The lines below the ``---`` line show sub-steps of the five main compilation steps.
-For this specific case, parsing global definitions (21%) and structures (16%), 
+For this specific case, parsing global definitions (21%) and structures (16%),
 ``template instantiation`` (16%) and generating the code in ``symout`` (10%).
 
-Aggregating the data into a meaningful output to help focus where to improve is not that easy 
+Aggregating the data into a meaningful output to help focus where to improve is not that easy
 and it is `not a priority`_ for GCC developers.
 
 It is recommended to use the Clang alternative.
+
+.. _Clang :
 
 Clang
 +++++
@@ -920,8 +1235,8 @@ Clang can output very similar results with the ``-ftime-trace`` flag, but can al
 it in a more meaningful way. With the help of the third-party tool `ClangBuildAnalyzer`_,
 we can have really good insights on where to spend time trying to speed up the compilation.
 
-Support for building with ``-ftime-trace``, compiling `ClangBuildAnalyzer`_ and producing a 
-report for the project have been baked into the CMake project of ns-3, and can be enabled 
+Support for building with ``-ftime-trace``, compiling `ClangBuildAnalyzer`_ and producing a
+report for the project have been baked into the CMake project of ns-3, and can be enabled
 with ``-DNS3_CLANG_TIMETRACE=ON``.
 
 .. sourcecode:: console
@@ -1019,13 +1334,13 @@ The entire procedure looks like the following:
     lte-test-rlc-um-transmitter.cc.o simulator.h event-id.h  (560 ms)
     ...
 
-  
+
     done in 2.8s.
 
-The output printed out contain a summary of time spent on parsing and on code generation, along 
+The output printed out contain a summary of time spent on parsing and on code generation, along
 with multiple lists for different tracked categories. From the summary, it is clear that parsing times
 are very high when compared to the optimization time (``-O3``). Skipping the others categories and going straight
-to the expensive headers section, we can better understand why parsing times are so high, with some headers 
+to the expensive headers section, we can better understand why parsing times are so high, with some headers
 adding as much as 5 minutes of CPU time to the parsing time.
 
 .. _drastically speed up parsing times : https://gitlab.com/nsnam/ns-3-dev/-/merge_requests/731#note_687176503
@@ -1034,11 +1349,42 @@ Precompiled headers (``-DNS3_PRECOMPILE_HEADERS=ON``) can `drastically speed up 
 however, they can increase ccache misses, reducing the time of the first
 compilation at the cost of increasing recompilation times.
 
+.. _Perfetto UI : https://ui.perfetto.dev/
+.. _NinjaTracing : https://github.com/nico/ninjatracing
+
+NinjaTracing
+++++++++++++
+
+If the Ninja generator is being used (``./ns3 configure -G Ninja``), its build log
+can be used to identify targets slowing down the build process. The `NinjaTracing`_
+utility is used to convert the log format into a tracing Json file.
+
+The following steps show how it can be used:
+
+.. sourcecode:: console
+
+  ~/ns-3-dev$ ./ns3 configure --enable-ninja-tracing
+  ~/ns-3-dev$ ./ns3 build
+  ~/ns-3-dev$ ./ns3 build ninjaTrace
+
+The output ``ninja_performance_trace.json`` should be located in the ``~/ns-3-dev`` directory.
+You can then visualize the results using the ``about:tracing`` panel available in
+Chromium-based browser or with a compatible trace viewer such as `Perfetto UI`_.
+
+It can also be used in conjunction with the `Clang`_ time-trace feature for more granular
+information from within the compiler and linker.
+
+.. sourcecode:: console
+
+  ~/ns-3-dev$ CXX=clang++ ./ns3 configure --enable-ninja-tracing -- -DNS3_CLANG_TIMETRACE=ON
+  ~/ns-3-dev$ ./ns3 build
+  ~/ns-3-dev$ ./ns3 build ninjaTrace
+
 
 CMake Profiler
 **************
 
-CMake has a built-in tracer that permits tracking hotspots in the CMake files slowing down the 
+CMake has a built-in tracer that permits tracking hotspots in the CMake files slowing down the
 project configuration. To use the tracer, call cmake directly from a clean CMake cache directory:
 
 .. sourcecode:: console
@@ -1052,17 +1398,14 @@ Or using the ns3 wrapper:
 
   ~/ns-3-dev$ ./ns3 configure --trace-performance
 
-
-.. _Perfetto UI: https://ui.perfetto.dev/
-
-A ``cmake_performance_trace.log`` file will be generated in the ns-3-dev directory. 
+A ``cmake_performance_trace.log`` file will be generated in the ns-3-dev directory.
 The tracing results can be visualized using the ``about:tracing`` panel available
 in Chromium-based browsers or a compatible trace viewer such as `Perfetto UI`_.
 
 After opening the trace file, select the traced process and click on
 any of the blocks to inspect the different stacks and find hotspots.
-An auxiliary panel containing the function/macro name, arguments 
-and location can be shown, providing enough information to trace 
+An auxiliary panel containing the function/macro name, arguments
+and location can be shown, providing enough information to trace
 back the location of each specific call.
 
 Just like in performance profilers, visual inspection makes it easier
@@ -1083,7 +1426,7 @@ up-to-date copies of headers in the output directory.
 
 In `MR911`_, alternatives such as stub headers that include the original header
 files, keeping them in their respective modules, and symlinking headers to the
-output directory were used to reduce the configuration overhead. 
+output directory were used to reduce the configuration overhead.
 
 Note: when testing I/O bottlenecks, you may want to drop filesystem caches,
 otherwise the cache may hide the issues. In Linux, the caches can be cleared

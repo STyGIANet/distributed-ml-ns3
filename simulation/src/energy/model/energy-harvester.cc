@@ -1,89 +1,82 @@
-/* -*- Mode:C++; c-file-style:"gnu"; indent-tabs-mode:nil; -*- */
 /*
  * Copyright (c) 2014 Wireless Communications and Networking Group (WCNG),
  * University of Rochester, Rochester, NY, USA.
  *
- * This program is free software; you can redistribute it and/or modify
- * it under the terms of the GNU General Public License version 2 as
- * published by the Free Software Foundation;
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program; if not, write to the Free Software
- * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
+ * SPDX-License-Identifier: GPL-2.0-only
  *
  * Author: Cristiano Tapparello <cristiano.tapparello@rochester.edu>
  */
 
 #include "energy-harvester.h"
+
+#include "energy-source.h"
+
 #include "ns3/log.h"
+#include "ns3/node.h"
 
-namespace ns3 {
+namespace ns3
+{
+namespace energy
+{
 
-NS_LOG_COMPONENT_DEFINE ("EnergyHarvester");
-    
-NS_OBJECT_ENSURE_REGISTERED (EnergyHarvester);
+NS_LOG_COMPONENT_DEFINE("EnergyHarvester");
+NS_OBJECT_ENSURE_REGISTERED(EnergyHarvester);
 
 TypeId
-EnergyHarvester::GetTypeId (void)
+EnergyHarvester::GetTypeId()
 {
-  static TypeId tid = TypeId ("ns3::EnergyHarvester")
-    .SetParent<Object> ()
-    .SetGroupName ("Energy")
-  ;
-  return tid;
+    static TypeId tid = TypeId("ns3::energy::EnergyHarvester")
+                            .AddDeprecatedName("ns3::EnergyHarvester")
+                            .SetParent<Object>()
+                            .SetGroupName("Energy");
+    return tid;
 }
 
-EnergyHarvester::EnergyHarvester ()
+EnergyHarvester::EnergyHarvester()
 {
-  NS_LOG_FUNCTION (this);
+    NS_LOG_FUNCTION(this);
 }
 
-EnergyHarvester::~EnergyHarvester ()
+EnergyHarvester::~EnergyHarvester()
 {
-  NS_LOG_FUNCTION (this);
+    NS_LOG_FUNCTION(this);
 }
 
 void
-EnergyHarvester::SetNode (Ptr<Node> node)
+EnergyHarvester::SetNode(Ptr<Node> node)
 {
-  NS_LOG_FUNCTION (this);
-  NS_ASSERT (node != 0);
-  m_node = node;
+    NS_LOG_FUNCTION(this);
+    NS_ASSERT(node);
+    m_node = node;
 }
 
 Ptr<Node>
-EnergyHarvester::GetNode (void) const
+EnergyHarvester::GetNode() const
 {
-  NS_LOG_FUNCTION (this);
-  return m_node;
+    NS_LOG_FUNCTION(this);
+    return m_node;
 }
 
 void
-EnergyHarvester::SetEnergySource (Ptr<EnergySource> source)
+EnergyHarvester::SetEnergySource(Ptr<EnergySource> source)
 {
-  NS_LOG_FUNCTION (this);
-  NS_ASSERT (source != 0);
-  m_energySource = source;
+    NS_LOG_FUNCTION(this);
+    NS_ASSERT(source);
+    m_energySource = source;
 }
 
 Ptr<EnergySource>
-EnergyHarvester::GetEnergySource (void) const
+EnergyHarvester::GetEnergySource() const
 {
-  NS_LOG_FUNCTION (this);
-  return m_energySource;
+    NS_LOG_FUNCTION(this);
+    return m_energySource;
 }
 
-
 double
-EnergyHarvester::GetPower (void) const
+EnergyHarvester::GetPower() const
 {
-  NS_LOG_FUNCTION (this);
-  return DoGetPower ();
+    NS_LOG_FUNCTION(this);
+    return DoGetPower();
 }
 
 /*
@@ -91,16 +84,17 @@ EnergyHarvester::GetPower (void) const
  */
 
 void
-EnergyHarvester::DoDispose (void)
+EnergyHarvester::DoDispose()
 {
-  NS_LOG_FUNCTION (this);
+    NS_LOG_FUNCTION(this);
 }
 
 double
-EnergyHarvester::DoGetPower (void) const
+EnergyHarvester::DoGetPower() const
 {
-  NS_LOG_FUNCTION (this);
-  return 0.0;
+    NS_LOG_FUNCTION(this);
+    return 0.0;
 }
 
-}
+} // namespace energy
+} // namespace ns3

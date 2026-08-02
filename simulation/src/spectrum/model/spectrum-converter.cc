@@ -1,109 +1,163 @@
-/* -*- Mode:C++; c-file-style:"gnu"; indent-tabs-mode:nil; -*- */
 /*
  * Copyright (c) 2009 CTTC
  *
- * This program is free software; you can redistribute it and/or modify
- * it under the terms of the GNU General Public License version 2 as
- * published by the Free Software Foundation;
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program; if not, write to the Free Software
- * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
+ * SPDX-License-Identifier: GPL-2.0-only
  *
  * Author: Nicola Baldo <nbaldo@cttc.es>
  */
 
-#include <ns3/spectrum-converter.h>
-#include <ns3/assert.h>
-#include <ns3/log.h>
+#include "spectrum-converter.h"
+
+#include "ns3/assert.h"
+#include "ns3/log.h"
+
 #include <algorithm>
 
-
-
-namespace ns3 {
-
-NS_LOG_COMPONENT_DEFINE ("SpectrumConverter");
-
-SpectrumConverter::SpectrumConverter ()
+namespace ns3
 {
-}
 
-SpectrumConverter::SpectrumConverter (Ptr<const SpectrumModel> fromSpectrumModel, Ptr<const SpectrumModel> toSpectrumModel)
+NS_LOG_COMPONENT_DEFINE("SpectrumConverter");
+
+namespace
 {
-  NS_LOG_FUNCTION (this);
-  m_fromSpectrumModel = fromSpectrumModel;
-  m_toSpectrumModel = toSpectrumModel;
 
-  size_t rowPtr = 0;
-  for (Bands::const_iterator toit = toSpectrumModel->Begin (); toit != toSpectrumModel->End (); ++toit)
+/**
+ * This method converts the transmitted PSD from the TX SpectrumModel to the RX SpectrumModel in the
+ * case the two models are fully aligned, i.e., each band in the TX model has a corresponding band
+ * in the RX model with the same boundaries and hence the conversion is just a matter of copying
+ * values in the overlapping bands and setting to zero the values in the non-overlapping bands.
+ *
+ * @param txPsd the transmitted PSD to be converted
+ * @param txSpectrumModel the SpectrumModel over which the transmitted PSD is defined
+ * @param rxSpectrumModel the SpectrumModel over which the converted PSD should be defined
+ * @return the converted PSD
+ */
+Ptr<SpectrumValue>
+ConvertAlignedSpectrumModels(Ptr<const SpectrumValue> txPsd,
+                             Ptr<const SpectrumModel> txSpectrumModel,
+                             Ptr<const SpectrumModel> rxSpectrumModel)
+{
+    // Create a new SpectrumValue with zeroes
+    auto convertedPsd = Create<SpectrumValue>(rxSpectrumModel);
+
+    // Copy values in the overlapping bands
+    auto fromIt = txPsd->ConstValuesBegin();
+    auto toIt = convertedPsd->ValuesBegin();
+    auto fromBandIt = txSpectrumModel->Begin();
+    auto toBandIt = rxSpectrumModel->Begin();
+
+    while (fromBandIt != txSpectrumModel->End() && toBandIt != rxSpectrumModel->End())
     {
-      size_t colInd = 0;
-      for (Bands::const_iterator fromit = fromSpectrumModel->Begin (); fromit != fromSpectrumModel->End (); ++fromit)
+        if (fromBandIt->fh <= toBandIt->fl)
         {
-          double c = GetCoefficient (*fromit, *toit);
-          NS_LOG_LOGIC ("(" << fromit->fl << ","  << fromit->fh << ")"
-                            << " --> " <<
-                        "(" << toit->fl << "," << toit->fh << ")"
-                            << " = " << c);
-          if (c > 0)
-            {
-              m_conversionMatrix.push_back (c);
-              m_conversionColInd.push_back (colInd);
-              rowPtr++;
-            }
-          colInd++;
+            ++fromBandIt;
+            ++fromIt;
         }
-      m_conversionRowPtr.push_back (rowPtr);
+        else if (toBandIt->fh <= fromBandIt->fl)
+        {
+            ++toBandIt;
+            ++toIt;
+        }
+        else
+        {
+            // overlapping bands
+            *toIt = *fromIt;
+            ++fromBandIt;
+            ++fromIt;
+            ++toBandIt;
+            ++toIt;
+        }
     }
 
+    return convertedPsd;
 }
 
+} // namespace
 
-double SpectrumConverter::GetCoefficient (const BandInfo& from, const BandInfo& to) const
+SpectrumConverter::SpectrumConverter(Ptr<const SpectrumModel> fromSpectrumModel,
+                                     Ptr<const SpectrumModel> toSpectrumModel)
 {
-  NS_LOG_FUNCTION (this);
-  double coeff = std::min (from.fh, to.fh) - std::max (from.fl, to.fl);
-  coeff = std::max (0.0, coeff);
-  coeff = std::min (1.0, coeff / (to.fh - to.fl));
-  return coeff;
+    NS_LOG_FUNCTION(this);
+    m_fromSpectrumModel = fromSpectrumModel;
+    m_toSpectrumModel = toSpectrumModel;
+
+    if (fromSpectrumModel->IsOrthogonal(*toSpectrumModel) ||
+        fromSpectrumModel->IsAligned(*toSpectrumModel))
+    {
+        // no conversion matrix needed
+        return;
+    }
+
+    size_t rowPtr = 0;
+    m_conversionMatrix.reserve(fromSpectrumModel->GetNumBands() * toSpectrumModel->GetNumBands());
+    m_conversionColInd.reserve(fromSpectrumModel->GetNumBands() * toSpectrumModel->GetNumBands());
+    m_conversionRowPtr.reserve(toSpectrumModel->GetNumBands());
+    for (auto toit = toSpectrumModel->Begin(); toit != toSpectrumModel->End(); ++toit)
+    {
+        size_t colInd = 0;
+        auto bandInv = 1.0 / (toit->fh - toit->fl);
+        for (auto fromit = fromSpectrumModel->Begin(); fromit != fromSpectrumModel->End(); ++fromit)
+        {
+            if (fromit->fh <= toit->fl || toit->fh <= fromit->fl)
+            {
+                ++colInd;
+                continue;
+            }
+            const auto maxLow = (fromit->fl > toit->fl) ? fromit->fl : toit->fl;
+            const auto minHigh = (fromit->fh < toit->fh) ? fromit->fh : toit->fh;
+            const auto coeff = (minHigh - maxLow) * bandInv;
+            const auto c = (coeff > 1.0) ? 1.0 : coeff;
+            NS_LOG_LOGIC("(" << fromit->fl << "," << fromit->fh << ")"
+                             << " --> "
+                             << "(" << toit->fl << "," << toit->fh << ")"
+                             << " = " << c);
+            if (c > 0)
+            {
+                m_conversionMatrix.push_back(c);
+                m_conversionColInd.push_back(colInd);
+                ++rowPtr;
+            }
+            ++colInd;
+        }
+        m_conversionRowPtr.push_back(rowPtr);
+    }
 }
-
-
 
 Ptr<SpectrumValue>
-SpectrumConverter::Convert (Ptr<const SpectrumValue> fvvf) const
+SpectrumConverter::Convert(Ptr<const SpectrumValue> fvvf) const
 {
-  NS_ASSERT ( *(fvvf->GetSpectrumModel ()) == *m_fromSpectrumModel);
-
-  Ptr<SpectrumValue> tvvf = Create<SpectrumValue> (m_toSpectrumModel);
-
-  Values::iterator tvit = tvvf->ValuesBegin ();
-  size_t i = 0; // Index of conversion coefficient
-
-  for (std::vector<size_t>::const_iterator convIt = m_conversionRowPtr.begin ();
-       convIt != m_conversionRowPtr.end ();
-       ++convIt)
+    if (m_fromSpectrumModel->IsOrthogonal(*m_toSpectrumModel))
     {
-      double sum = 0;
-      while (i < *convIt)
-        {
-          sum += (*fvvf)[m_conversionColInd.at (i)] * m_conversionMatrix.at (i);
-          i++;
-        }
-      *tvit = sum;
-      ++tvit;
+        // orthogonal models, return zeroed SpectrumValue
+        return Create<SpectrumValue>(m_toSpectrumModel);
     }
 
-  return tvvf;
+    if (m_fromSpectrumModel->IsAligned(*m_toSpectrumModel))
+    {
+        // aligned models, simply opy values in overlapping bands
+        return ConvertAlignedSpectrumModels(fvvf, m_fromSpectrumModel, m_toSpectrumModel);
+    }
+
+    NS_ASSERT(*(fvvf->GetSpectrumModel()) == *m_fromSpectrumModel);
+
+    auto tvvf = Create<SpectrumValue>(m_toSpectrumModel);
+
+    auto tvit = tvvf->ValuesBegin();
+    size_t i = 0; // Index of conversion coefficient
+
+    for (auto convIt = m_conversionRowPtr.begin(); convIt != m_conversionRowPtr.end(); ++convIt)
+    {
+        double sum = 0;
+        while (i < *convIt)
+        {
+            sum += (*fvvf)[m_conversionColInd[i]] * m_conversionMatrix[i];
+            ++i;
+        }
+        *tvit = sum;
+        ++tvit;
+    }
+
+    return tvvf;
 }
-
-
-
-
 
 } // namespace ns3

@@ -30,7 +30,7 @@ TypeId NVSwitchNode::GetTypeId (void)
 }
 
 NVSwitchNode::NVSwitchNode(){
-	m_ecmpSeed = m_id;
+	m_ecmpSeed = GetId();
 	m_node_type = 2;
 	m_mmu = CreateObject<SwitchMmu>();
 	for (uint32_t i = 0; i < pCnt; i++)
@@ -80,7 +80,7 @@ int NVSwitchNode::GetOutDev(Ptr<const Packet> p, CustomHeader &ch){
 void NVSwitchNode::SendToDev(Ptr<Packet>p, CustomHeader &ch){
 	int idx = GetOutDev(p, ch);
 	if (idx >= 0){
-		NS_ASSERT_MSG(m_devices[idx]->IsLinkUp(), "The routing table look up should return link that is up");
+		NS_ASSERT_MSG(GetDevice(idx)->IsLinkUp(), "The routing table look up should return link that is up");
 
 		// determine the qIndex
 		uint32_t qIndex;
@@ -104,7 +104,7 @@ void NVSwitchNode::SendToDev(Ptr<Packet>p, CustomHeader &ch){
 			}
 		}
 		m_bytes[inDev][idx][qIndex] += p->GetSize();
-		m_devices[idx]->SwitchSend(qIndex, p, ch);
+		GetDevice(idx)->SwitchSend(qIndex, p, ch);
 	}else
 	{
 		return; // Drop
@@ -197,7 +197,7 @@ void NVSwitchNode::PrintSwitchQlen(FILE* qlen_output){
 			continue;
 		}
 		for(uint32_t j=0; j < qCnt; ++j){
-			fprintf(qlen_output, "%lu, %u, %u, %u, %u, %lu\n", Simulator::Now().GetTimeStep(), m_id, i, j, m_mmu->egress_bytes[i][j], port_len);
+			fprintf(qlen_output, "%lu, %u, %u, %u, %u, %lu\n", Simulator::Now().GetTimeStep(), GetId(), i, j, m_mmu->egress_bytes[i][j], port_len);
 			fflush(qlen_output);
 		}
 		last_port_qlen[i] = port_len;
@@ -216,7 +216,7 @@ void NVSwitchNode::PrintSwitchBw(FILE* bw_output, uint32_t bw_mon_interval){
 		}
 		double bw = (m_txBytes[i] - last_txBytes[i]) * 8 * 1e6 / bw_mon_interval; // bit/s
 		bw = bw*1.0 / 1e9; // Gbps
-		fprintf(bw_output, "%lu, %u, %u, %f\n", Simulator::Now().GetTimeStep(), m_id, i, bw);
+		fprintf(bw_output, "%lu, %u, %u, %f\n", Simulator::Now().GetTimeStep(), GetId(), i, bw);
 		fflush(bw_output);
 		last_txBytes[i] = m_txBytes[i];
 	}		

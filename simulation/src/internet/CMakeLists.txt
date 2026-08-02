@@ -3,6 +3,7 @@ set(source_files
     helper/internet-trace-helper.cc
     helper/ipv4-address-helper.cc
     helper/ipv4-global-routing-helper.cc
+    helper/ipv6-global-routing-helper.cc
     helper/ipv4-interface-container.cc
     helper/ipv4-list-routing-helper.cc
     helper/ipv4-routing-helper.cc
@@ -12,6 +13,7 @@ set(source_files
     helper/ipv6-list-routing-helper.cc
     helper/ipv6-routing-helper.cc
     helper/ipv6-static-routing-helper.cc
+    helper/neighbor-cache-helper.cc
     helper/rip-helper.cc
     helper/ripng-helper.cc
     model/arp-cache.cc
@@ -30,7 +32,7 @@ set(source_files
     model/ipv4-address-generator.cc
     model/ipv4-end-point-demux.cc
     model/ipv4-end-point.cc
-    model/ipv4-global-routing.cc
+    model/global-routing.cc
     model/ipv4-header.cc
     model/ipv4-interface-address.cc
     model/ipv4-interface.cc
@@ -78,7 +80,6 @@ set(source_files
     model/ipv6.cc
     model/loopback-net-device.cc
     model/ndisc-cache.cc
-    model/pending-data.cc
     model/rip-header.cc
     model/rip.cc
     model/ripng-header.cc
@@ -118,7 +119,7 @@ set(source_files
     model/tcp-tx-item.cc
     model/tcp-vegas.cc
     model/tcp-veno.cc
-    model/tcp-westwood.cc
+    model/tcp-westwood-plus.cc
     model/tcp-yeah.cc
     model/udp-header.cc
     model/udp-l4-protocol.cc
@@ -129,11 +130,11 @@ set(source_files
 )
 
 set(header_files
-    ${header_files}
     helper/internet-stack-helper.h
     helper/internet-trace-helper.h
     helper/ipv4-address-helper.h
     helper/ipv4-global-routing-helper.h
+    helper/ipv6-global-routing-helper.h
     helper/ipv4-interface-container.h
     helper/ipv4-list-routing-helper.h
     helper/ipv4-routing-helper.h
@@ -143,6 +144,7 @@ set(header_files
     helper/ipv6-list-routing-helper.h
     helper/ipv6-routing-helper.h
     helper/ipv6-static-routing-helper.h
+    helper/neighbor-cache-helper.h
     helper/rip-helper.h
     helper/ripng-helper.h
     model/arp-cache.h
@@ -161,7 +163,7 @@ set(header_files
     model/ipv4-address-generator.h
     model/ipv4-end-point-demux.h
     model/ipv4-end-point.h
-    model/ipv4-global-routing.h
+    model/global-routing.h
     model/ipv4-header.h
     model/ipv4-interface-address.h
     model/ipv4-interface.h
@@ -242,7 +244,7 @@ set(header_files
     model/tcp-tx-item.h
     model/tcp-vegas.h
     model/tcp-veno.h
-    model/tcp-westwood.h
+    model/tcp-westwood-plus.h
     model/tcp-yeah.h
     model/udp-header.h
     model/udp-l4-protocol.h
@@ -252,15 +254,23 @@ set(header_files
     model/rdma.h
 )
 
+set(private_header_files)
+if(WIN32)
+  set(private_header_files
+      model/win32-internet.h
+  )
+endif()
+
 set(test_sources
     test/global-route-manager-impl-test-suite.cc
     test/icmp-test.cc
+    test/internet-stack-helper-test-suite.cc
     test/ipv4-address-generator-test-suite.cc
     test/ipv4-address-helper-test-suite.cc
     test/ipv4-deduplication-test.cc
     test/ipv4-forwarding-test.cc
     test/ipv4-fragmentation-test.cc
-    test/ipv4-global-routing-test-suite.cc
+    test/global-routing-test-suite.cc
     test/ipv4-header-test.cc
     test/ipv4-list-routing-test-suite.cc
     test/ipv4-packet-info-tag-test-suite.cc
@@ -280,7 +290,9 @@ set(test_sources
     test/ipv6-raw-test.cc
     test/ipv6-ripng-test.cc
     test/ipv6-test.cc
+    test/neighbor-cache-test.cc
     test/rtt-test.cc
+    test/tcp-abe-test.cc
     test/tcp-advertised-window-test.cc
     test/tcp-bbr-test.cc
     test/tcp-bic-test.cc
@@ -293,6 +305,7 @@ set(test_sources
     test/tcp-ecn-test.cc
     test/tcp-endpoint-bug2211.cc
     test/tcp-error-model.cc
+    test/tcp-fack-test.cc
     test/tcp-fast-retr-test.cc
     test/tcp-general-test.cc
     test/tcp-header-test.cc
@@ -331,10 +344,9 @@ build_lib(
   LIBNAME internet
   SOURCE_FILES ${source_files}
   HEADER_FILES ${header_files}
-  LIBRARIES_TO_LINK
-    ${libnetwork}
-    ${libcore}
-    ${libbridge}
-    ${libtraffic-control}
+  PRIVATE_HEADER_FILES ${private_header_files}
+  LIBRARIES_TO_LINK ${libbridge}
+                    ${libtraffic-control}
   TEST_SOURCES ${test_sources}
+  GENERATE_EXPORT_HEADER
 )

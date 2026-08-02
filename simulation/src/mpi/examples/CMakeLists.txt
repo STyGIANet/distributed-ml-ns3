@@ -1,5 +1,3 @@
-link_libraries(${MPI_CXX_LIBRARIES})
-
 set(base_examples
     simple-distributed
     simple-distributed-mpi-comm
@@ -44,11 +42,11 @@ if(${ENABLE_MTP})
     SOURCE_FILES simple-hybrid.cc
                  mpi-test-fixtures.cc
     LIBRARIES_TO_LINK
-    ${libmpi}
-    ${libpoint-to-point}
-    ${libinternet}
-    ${libnix-vector-routing}
-    ${libapplications}
-    ${libmtp}
+      ${libmpi}
+      ${libpoint-to-point}
+      ${libinternet}
+      ${libnix-vector-routing}
+      ${libapplications}
+      ${libmtp}
   )
 endif()

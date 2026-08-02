@@ -1,134 +1,89 @@
-/* -*- Mode:C++; c-file-style:"gnu"; indent-tabs-mode:nil; -*- */
 /*
  * Copyright (c) 2015 Sébastien Deronne
  *
- * This program is free software; you can redistribute it and/or modify
- * it under the terms of the GNU General Public License version 2 as
- * published by the Free Software Foundation;
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program; if not, write to the Free Software
- * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
+ * SPDX-License-Identifier: GPL-2.0-only
  *
  * Author: Sébastien Deronne <sebastien.deronne@gmail.com>
  */
 
 #include "erp-information.h"
 
-namespace ns3 {
+namespace ns3
+{
 
-ErpInformation::ErpInformation ()
-  : m_erpInformation (0),
-    m_erpSupported (0)
+ErpInformation::ErpInformation()
+    : m_erpInformation(0)
 {
 }
 
 WifiInformationElementId
-ErpInformation::ElementId () const
+ErpInformation::ElementId() const
 {
-  return IE_ERP_INFORMATION;
+    return IE_ERP_INFORMATION;
 }
 
 void
-ErpInformation::SetErpSupported (uint8_t erpSupported)
+ErpInformation::SetBarkerPreambleMode(uint8_t barkerPreambleMode)
 {
-  m_erpSupported = erpSupported;
+    m_erpInformation |= (barkerPreambleMode & 0x01) << 2;
 }
 
 void
-ErpInformation::SetBarkerPreambleMode (uint8_t barkerPreambleMode)
+ErpInformation::SetUseProtection(uint8_t useProtection)
 {
-  m_erpInformation |= (barkerPreambleMode & 0x01) << 2;
+    m_erpInformation |= (useProtection & 0x01) << 1;
 }
 
 void
-ErpInformation::SetUseProtection (uint8_t useProtection)
+ErpInformation::SetNonErpPresent(uint8_t nonErpPresent)
 {
-  m_erpInformation |= (useProtection & 0x01) << 1;
-}
-
-void
-ErpInformation::SetNonErpPresent (uint8_t nonErpPresent)
-{
-  m_erpInformation |= nonErpPresent & 0x01;
+    m_erpInformation |= nonErpPresent & 0x01;
 }
 
 uint8_t
-ErpInformation::GetBarkerPreambleMode (void) const
+ErpInformation::GetBarkerPreambleMode() const
 {
-  return ((m_erpInformation >> 2) & 0x01);
+    return ((m_erpInformation >> 2) & 0x01);
 }
 
 uint8_t
-ErpInformation::GetUseProtection (void) const
+ErpInformation::GetUseProtection() const
 {
-  return ((m_erpInformation >> 1) & 0x01);
+    return ((m_erpInformation >> 1) & 0x01);
 }
 
 uint8_t
-ErpInformation::GetNonErpPresent (void) const
+ErpInformation::GetNonErpPresent() const
 {
-  return (m_erpInformation & 0x01);
-}
-
-uint8_t
-ErpInformation::GetInformationFieldSize () const
-{
-  NS_ASSERT (m_erpSupported);
-  return 1;
-}
-
-Buffer::Iterator
-ErpInformation::Serialize (Buffer::Iterator i) const
-{
-  if (!m_erpSupported)
-    {
-      return i;
-    }
-  return WifiInformationElement::Serialize (i);
+    return (m_erpInformation & 0x01);
 }
 
 uint16_t
-ErpInformation::GetSerializedSize () const
+ErpInformation::GetInformationFieldSize() const
 {
-  if (!m_erpSupported)
-    {
-      return 0;
-    }
-  return WifiInformationElement::GetSerializedSize ();
+    return 1;
 }
 
 void
-ErpInformation::SerializeInformationField (Buffer::Iterator start) const
+ErpInformation::SerializeInformationField(Buffer::Iterator start) const
 {
-  if (m_erpSupported)
-    {
-      start.WriteU8 (m_erpInformation);
-    }
+    start.WriteU8(m_erpInformation);
 }
 
-uint8_t
-ErpInformation::DeserializeInformationField (Buffer::Iterator start,
-                                             uint8_t length)
+uint16_t
+ErpInformation::DeserializeInformationField(Buffer::Iterator start, uint16_t length)
 {
-  Buffer::Iterator i = start;
-  m_erpInformation = i.ReadU8 ();
-  return length;
+    Buffer::Iterator i = start;
+    m_erpInformation = i.ReadU8();
+    return length;
 }
 
-std::ostream &
-operator << (std::ostream &os, const ErpInformation &erpInformation)
+void
+ErpInformation::Print(std::ostream& os) const
 {
-  os <<  bool (erpInformation.GetBarkerPreambleMode ())
-     << "|" << bool (erpInformation.GetUseProtection ())
-     << "|" << bool (erpInformation.GetNonErpPresent ());
-
-  return os;
+    os << "ERP Information=[Barker Preamble Mode: " << GetBarkerPreambleMode()
+       << ", Use Protection: " << GetUseProtection() << ", Non ERP Present: " << GetNonErpPresent()
+       << "]";
 }
 
-} //namespace ns3
+} // namespace ns3

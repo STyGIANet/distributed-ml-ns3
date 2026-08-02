@@ -222,7 +222,7 @@ void RdmaHw::Setup(QpCompleteCallback cb,SendCompleteCallback send_cb){
 		tx_bytes[i] = 0;
 		last_tx_bytes[i] = 0;
 		Ptr<QbbNetDevice> dev = m_nic[i].dev;
-		if (dev == NULL)
+		if (dev == nullptr)
 			continue;
 		// share data with NIC
 		dev->m_rdmaEQ->m_qpGrp = m_nic[i].qpGrp;
@@ -396,7 +396,7 @@ int RdmaHw::SendPacketComplete(Ptr<Packet> p, CustomHeader &ch)
 	// uint8_t cnp = (ch.flags >> qbbHeader::FLAG_CNP) & 1;
 	// int i;
 	Ptr<RdmaQueuePair> qp = GetQp(ch.dip, port, qIndex);
-	if (qp == NULL)
+	if (qp == nullptr)
 	{
 		return 0;
 	}
@@ -482,7 +482,7 @@ int RdmaHw::ReceiveCnp(Ptr<Packet> p, CustomHeader &ch){
 	uint32_t i;
 	// get qp
 	Ptr<RdmaQueuePair> qp = GetQp(ch.sip, udpport, qIndex);
-	if (qp == NULL)
+	if (qp == nullptr)
 		std::cout << "ERROR: QCN NIC cannot find the flow\n";
 	// get nic
 	uint32_t nic_idx = GetNicIdxOfQp(qp);
@@ -517,7 +517,7 @@ int RdmaHw::ReceiveAck(Ptr<Packet> p, CustomHeader &ch){
 
 	int i;
 	Ptr<RdmaQueuePair> qp = GetQp(ch.sip, port, qIndex);
-	if (qp == NULL){
+	if (qp == nullptr){
 		return 0;
 	}
 
@@ -666,7 +666,7 @@ void RdmaHw::ClearTable(){
 void RdmaHw::RedistributeQp(){
 	// clear old qpGrp
 	for (uint32_t i = 0; i < m_nic.size(); i++){
-		if (m_nic[i].dev == NULL)
+		if (m_nic[i].dev == nullptr)
 			continue;
 		m_nic[i].qpGrp->Clear();
 	}

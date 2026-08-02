@@ -1,7 +1,7 @@
 /* -*- Mode:C++; c-file-style:"gnu"; indent-tabs-mode:nil; -*- */
 
 // Include a header file from your module to test.
-#include "ns3/mtp.h"
+#include "ns3/mtp-module.h"
 
 // An essential include is test.h
 #include "ns3/test.h"
@@ -57,12 +57,11 @@ public:
 };
 
 MtpTestSuite::MtpTestSuite ()
-  : TestSuite ("mtp", UNIT)
+  : TestSuite ("mtp", TestSuite::Type::UNIT)
 {
   // TestDuration for TestCase can be QUICK, EXTENSIVE or TAKES_FOREVER
-  AddTestCase (new MtpTestCase1, TestCase::QUICK);
+  AddTestCase (new MtpTestCase1, TestCase::Duration::QUICK);
 }
 
 // Do not forget to allocate an instance of this TestSuite
 static MtpTestSuite smtpTestSuite;
-

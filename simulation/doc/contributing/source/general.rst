@@ -24,6 +24,16 @@ license if necessary.  GNU GPLv3 is not accepted in the |ns3| mainline.
 Note that the Free Software Foundation maintains
 `a list <https://www.gnu.org/licenses/license-list.en.html#GPLCompatibleLicenses>`_ of GPLv2-compatible licenses.
 
+There are two variants of GNU GPLv2: GNU GPLv2-only, and GNU GPLv2-or-later.
+Most of the ns-3 codebase is licensed under GNU GPLv2-only; a few files
+are licensed as GNU GPLv2-or-later or other compatible licenses (see
+the `LICENSES` directory for a listing of all licenses in the main
+tree). Strictly speaking, ns-3 as an aggregate is licensed as GNU GPLv2-only
+and cannot be redistributed either as GNU GPLv2-or-later or as GNU GPLv3.
+
+ns-3 cannot accept GNU GPLv3 or Apache licensed code into the mainline
+because those licenses are not compatible with GNU GPLv2-only.
+
 If a contribution is based upon or contains copied code that itself
 uses GNU GPLv2, then the author should in most cases retain the GPLv2 and
 optionally extend the copyright and/or the author (or 'Modified by')
@@ -38,7 +48,7 @@ original.  The Software Freedom Law Center has published
 `guidance <http://www.softwarefreedom.org/resources/2007/gpl-non-gpl-collaboration.html>`_ on handling this case.
 
 Note that it is incumbent upon the submitter to make sure that the
-licensing attribution is correct and that the code is suitable for |ns3| 
+licensing attribution is correct and that the code is suitable for |ns3|
 inclusion. Do not include code (even snippets) from sources that have
 incompatible licenses.  Even if the code licenses are compatible, do not
 copy someone else's code without attribution.
@@ -95,13 +105,10 @@ the previous copyrights from the copyright file!  See below for this case.
 An example placement of a copyright statement can be found in the file
 ``src/network/model/packet.h``::
 
-  /* -*- Mode:C++; c-file-style:"gnu"; indent-tabs-mode:nil; -*- */
   /*
    * Copyright (c) 2005,2006 INRIA
    *
-   * This program is free software; you can redistribute it and/or modify
-   * it under the terms of the GNU General Public License version 2 as
-   * published by the Free Software Foundation;
+   * SPDX-License-Identifier: GPL-2.0-only
 
 Copyright on existing files
 ===========================
@@ -112,14 +119,11 @@ contributor may add a copyright statement that clarifies the new portion
 of code that is covered by the new copyright.  An example is the program
 ``src/lte/model/lte-ue-phy.h``::
 
-  /* -*- Mode:C++; c-file-style:"gnu"; indent-tabs-mode:nil; -*- */
   /*
    * Copyright (c) 2010 TELEMATICS LAB, DEE - Politecnico di Bari
    * Copyright (c) 2018 Fraunhofer ESK : RLF extensions
    *
-   * This program is free software; you can redistribute it and/or modify
-   * it under the terms of the GNU General Public License version 2 as
-   * published by the Free Software Foundation;
+   * SPDX-License-Identifier: GPL-2.0-only
 
 Here, Fraunhofer ESK added extensions to support radio link failure (RLF),
 and the copyright statement clarifies the extension (separated from the
@@ -171,7 +175,7 @@ these guidelines:
   main body of the code, for attribution purposes
 
 An example of a substantial modification that led to extension of
-the authors section of the header can be found in 
+the authors section of the header can be found in
 ``src/lte/model/lte-ue-phy.h``::
 
    * Author: Giuseppe Piro  <g.piro@poliba.it>
@@ -188,14 +192,18 @@ obtaining proper attribution and avoiding long headers.
 
 Coding style
 ************
-We ask that all contributors make their code conform to the 
+We ask that all contributors make their code conform to the
 coding standard which is outlined in :ref:`Coding style`.
 
-The project maintains a Python program called ``check-style.py`` found in
-the ``utils/`` directory.  This is a wrapper around the ``uncrustify``
-utility with configuration set to the conventions used by |ns3|, and
-can be used to quickly format new source code files proposed for the
-mainline. 
+The project maintains a Python program called ``check-style-clang-format.py`` found in
+the ``utils/`` directory.  This is a wrapper around the ``clang-format``
+utility and can be used to quickly format new source code files proposed for the
+mainline. The |ns3| coding style conventions are defined in the corresponding
+``.clang-format`` file.
+
+In addition to formatting source code files with ``clang-format``, the Python program
+also checks trailing whitespace in text files and converts tabs to spaces, in order to
+comply with the |ns3| coding style.
 
 Creating a patch
 ****************
@@ -204,21 +212,21 @@ Patches are preferably submitted as a GitLab.com
 Short patches can be attached to an issue report or sent to the mailing-lists,
 but a Merge Request is the best way to submit.
 
-The UNIX diff tool is the most common way of producing a patch: a patch is 
-a text-based representation of the difference between two text files or two 
-directories with text files in them. If you have two files, 
-``original.cc``, and, ``modified.cc``, you can generate a patch with the 
-command ``diff -u original.cc modified.cc``. If you wish to produce a patch 
+The UNIX diff tool is the most common way of producing a patch: a patch is
+a text-based representation of the difference between two text files or two
+directories with text files in them. If you have two files,
+``original.cc``, and, ``modified.cc``, you can generate a patch with the
+command ``diff -u original.cc modified.cc``. If you wish to produce a patch
 between two directories, use the command ``diff -uprN original modified``.
 
-Make sure you specify to the reviewer where the original files came from 
-and make sure that the resulting patch file does not contain unexpected 
+Make sure you specify to the reviewer where the original files came from
+and make sure that the resulting patch file does not contain unexpected
 content by performing a final inspection of the patch file yourself.
 
-Patches such as this are sufficient for simple bug fixes or very simple 
+Patches such as this are sufficient for simple bug fixes or very simple
 small features.
 
-Git can be used to create a patch of what parts differ from the last 
+Git can be used to create a patch of what parts differ from the last
 committed code; try::
 
   $ git diff
@@ -242,22 +250,22 @@ Maintainers
 Maintainers are the set of people who make decisions on code and documentation
 changes.  Maintainers are contributors who have demonstrated, over time,
 knowledge and good judgment as pertains to contributions to |ns3|, and who
-have expressed willingness to maintain some code.  |ns3| is like other 
+have expressed willingness to maintain some code.  |ns3| is like other
 open source projects in terms of how people gradually become maintainers
 as their involvement with the project deepens; maintainers are not newcomers
 to the project.
 
 The list of maintainers for each module is found here:
-https://www.nsnam.org/developers/maintainers/
+https://www.nsnam.org/about/governance/maintainers/
 
-Maintainers review code (bug fixes, new models) within scope of their 
+Maintainers review code (bug fixes, new models) within scope of their
 maintenance responsibility.  A maintainer of a module should "sign off"
 (or approve of) changes to an |ns3| module before it is committed to
 the main codebase.  Note that we typically do not formalize the signing
 off using Git's sign off feature, but instead, maintainers will indicate
 their approval of the merge request using GitLab.com.
 
-Note that some modules do not have active maintainers; these types of 
+Note that some modules do not have active maintainers; these types of
 modules typically receive less maintenance attention than those with
 active maintainers (and bugs may linger unattended).
 

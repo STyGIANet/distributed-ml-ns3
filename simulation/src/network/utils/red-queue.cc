@@ -79,7 +79,7 @@ TypeId RedQueue::GetTypeId (void)
     .AddAttribute ("Mode",
                    "Determines unit for QueueLimit",
                    EnumValue (QUEUE_MODE_PACKETS),
-                   MakeEnumAccessor (&RedQueue::SetMode),
+                   MakeEnumAccessor<RedQueue::QueueMode> (&RedQueue::SetMode),
                    MakeEnumChecker (QUEUE_MODE_BYTES, "QUEUE_MODE_BYTES",
                                     QUEUE_MODE_PACKETS, "QUEUE_MODE_PACKETS"))
     .AddAttribute ("MeanPktSize",

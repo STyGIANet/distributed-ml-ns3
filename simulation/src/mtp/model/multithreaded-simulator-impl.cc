@@ -91,11 +91,11 @@ MultithreadedSimulatorImpl::Stop ()
     }
 }
 
-void
+EventId
 MultithreadedSimulatorImpl::Stop (Time const &delay)
 {
   NS_LOG_FUNCTION (this << delay.GetTimeStep ());
-  Simulator::Schedule (delay, &Simulator::Stop);
+  return Simulator::Schedule (delay, &Simulator::Stop);
 }
 
 EventId
@@ -285,7 +285,7 @@ MultithreadedSimulatorImpl::Partition ()
             {
               Ptr<NetDevice> localNetDevice = node->GetDevice (i);
               Ptr<Channel> channel = localNetDevice->GetChannel ();
-              if (channel == 0)
+              if (channel == nullptr)
                 {
                   continue;
                 }
@@ -336,7 +336,7 @@ MultithreadedSimulatorImpl::Partition ()
                 {
                   Ptr<NetDevice> localNetDevice = node->GetDevice (i);
                   Ptr<Channel> channel = localNetDevice->GetChannel ();
-                  if (channel == 0)
+                  if (channel == nullptr)
                     {
                       continue;
                     }

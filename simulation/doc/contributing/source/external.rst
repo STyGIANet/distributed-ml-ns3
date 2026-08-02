@@ -13,18 +13,18 @@ Submitting externally maintained code
 This chapter mainly pertains to code that will be maintained in external
 repositories (such as a personal or university research group repository,
 possibly hosted on GitHub or GitLab.com),
-but for which the contributor wishes to keep consistent and compatible 
+but for which the contributor wishes to keep consistent and compatible
 with the |ns3| mainline.
 
 If the contributor does not want to maintain the external code
 but wants to make the community aware that it is available with
 no ongoing support, links to the code can be posted on the |ns3|
-wiki contributed code page.  A typical example is the graduating
+`wiki`_ contributed code page.  A typical example is the graduating
 student who wishes to make his or her thesis-related code available
 but who does not plan to update it further.
 See :ref:`sec-unmaintained-contributed` below.
 
-However, much of the emphasis of this chaper is on hosting |ns3| extensions
+However, much of the emphasis of this chapter is on hosting |ns3| extensions
 in the |ns3| `App Store <https://apps.nsnam.org>`_.
 
 Rationale for the app store
@@ -167,6 +167,19 @@ page.  Contributors can then log in and work with the app store
 maintainer to finalize the page, and then make it active (visible) to
 other users when ready.
 
+Licensing for app store modules
+*******************************
+
+The project recommends the use of GPLv2-compatible licenses for modules
+listed in the ns-3 app store. However, this is not strictly required;
+it is possible for contributors to post and advertise modules that are
+licensed with a non-GPLv2-compatible license, such as GPLv3. An example
+of an advertised extension with a non-compatible license is the
+`EMPIRE shim <https://apps.nsnam.org/app/empire/>`_ module. Please note,
+however, that the project can only distribute modules in its ns-allinone
+releases that are GPLv2-compatible.  A module licensed as GPLv2-or-later
+is compatible for inclusion with the ns-allinone releases.
+
 Code review for apps
 ********************
 
@@ -226,8 +239,8 @@ Links to related projects
 *************************
 Some projects choose to maintain their own version of |ns3|, or maintain models
 outside of the main tree of the code.  In this case, the way to find out
-about these is to look at the Related Projects page on the |ns3| 
-`wiki <https://www.nsnam.org/wiki/Related_Projects>`_.
+about these is to look at the Related Projects page on the |ns3|
+`wiki`_.
 
 If you know of externally maintained code that the project does not know about,
 please email ``webmaster@nsnam.org`` to request that it be added to the
@@ -241,16 +254,16 @@ app store so that there is a single place to discover them.
 Unmaintained, contributed code
 ******************************
 
-Anyone who wants to provide access to code that has been developed to 
+Anyone who wants to provide access to code that has been developed to
 extend |ns3| but that will not be further maintained may list its
 availability on our website. Furthermore, we can provide, in some
 circumstances, storage of a compressed archive on a web server if needed.
-This type of code contribution will 
+This type of code contribution will
 not be listed in the app store, although popular extensions might be
 adopted by a future contributor.
 
-We ask anyone who wishes to do this to provide at least this information 
-on our wiki:
+We ask anyone who wishes to do this to provide at least this information
+on our `wiki`_:
 
 * Authors,
 * Name and description of the extension,
@@ -259,6 +272,7 @@ on our wiki:
 * Status (how it is maintained)
 
 Please also make clear in your code the applicable software license.
-The contribution will be stored on our `wiki <https://www.nsnam.org/wiki/Contributed_Code>`_. If you need web server 
+The contribution will be stored on our `wiki`_. If you need web server
 space for your archive, please contact ``webmaster@nsnam.org``.
 
+.. _wiki: https://www.nsnam.org/wiki/Contributed_Code

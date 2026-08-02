@@ -1,5 +1,5 @@
-Internet Models (IP, TCP, Routing, UDP, Internet Applications)
----------------------------------------------------------------------
+Internet Models (IP, TCP, Routing, UDP)
+---------------------------------------
 
 .. toctree::
 
@@ -7,6 +7,6 @@ Internet Models (IP, TCP, Routing, UDP, Internet Applications)
    ipv4
    ipv6
    routing-overview
+   global-routing
    tcp
    udp
-   internet-apps

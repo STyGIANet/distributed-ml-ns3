@@ -1,17 +1,6 @@
 # Copyright (c) 2017-2021 Universidade de Brasília
 #
-# This program is free software; you can redistribute it and/or modify it under
-# the terms of the GNU General Public License version 2 as published by the Free
-# Software Foundation;
-#
-# This program is distributed in the hope that it will be useful, but WITHOUT
-# ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
-# FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more
-# details.
-#
-# You should have received a copy of the GNU General Public License along with
-# this program; if not, write to the Free Software Foundation, Inc., 59 Temple
-# Place, Suite 330, Boston, MA  02111-1307 USA
+# SPDX-License-Identifier: GPL-2.0-only
 #
 # Author: Gabriel Ferreira <gabrielcarvfer@gmail.com>
 
@@ -54,14 +43,28 @@ function(write_lock)
   endforeach()
   string(APPEND lock_contents "]\n")
 
-  string(REPLACE ":" "', '" PATH_LIST $ENV{PATH})
-  string(
-    APPEND
-    lock_contents
-    "NS3_MODULE_PATH = ['${PATH_LIST}', '${CMAKE_OUTPUT_DIRECTORY}', '${CMAKE_LIBRARY_OUTPUT_DIRECTORY}']\n"
+  # Windows variables are separated with ; which CMake also uses to separate
+  # list items
+  set(PATH_LIST
+      "$ENV{PATH};${CMAKE_OUTPUT_DIRECTORY};${CMAKE_LIBRARY_OUTPUT_DIRECTORY}"
   )
+  if(WIN32)
+    # Windows to unix path conversions can be quite messy, so we replace forward
+    # slash with double backward slash
+    string(REPLACE "/" "\\" PATH_LIST "${PATH_LIST}")
+    # And to print it out, we need to escape these backward slashes with more
+    # backward slashes
+    string(REPLACE "\\" "\\\\" PATH_LIST "${PATH_LIST}")
+  else()
+    # Unix variables are separated with :
+    string(REPLACE ":" ";" PATH_LIST "${PATH_LIST}")
+  endif()
 
-  cache_cmake_flag(ENABLE_REALTIME "ENABLE_REAL_TIME" lock_contents)
+  # After getting all entries with their correct paths we replace the ; item
+  # separator into a Python list of strings written to the lock file
+  string(REPLACE ";" "', '" PATH_LIST "${PATH_LIST}")
+  string(APPEND lock_contents "NS3_MODULE_PATH = ['${PATH_LIST}']\n")
+
   cache_cmake_flag(ENABLE_EXAMPLES "ENABLE_EXAMPLES" lock_contents)
   cache_cmake_flag(ENABLE_TESTS "ENABLE_TESTS" lock_contents)
   cache_cmake_flag(NS3_OPENFLOW "ENABLE_OPENFLOW" lock_contents)
@@ -69,9 +72,7 @@ function(write_lock)
   cache_cmake_flag(NS3_BRITE "ENABLE_BRITE" lock_contents)
   cache_cmake_flag(NS3_ENABLE_SUDO "ENABLE_SUDO" lock_contents)
   cache_cmake_flag(NS3_PYTHON_BINDINGS "ENABLE_PYTHON_BINDINGS" lock_contents)
-  cache_cmake_flag(
-    NS3_SCAN_PYTHON_BINDINGS "ENABLE_SCAN_PYTHON_BINDINGS" lock_contents
-  )
+  cache_cmake_flag(NS3_NETANIM "FETCH_NETANIM_VISUALIZER" lock_contents)
 
   string(APPEND lock_contents "EXAMPLE_DIRECTORIES = [")
   foreach(example_folder ${ns3-example-folders})
@@ -82,6 +83,9 @@ function(write_lock)
   string(APPEND lock_contents "APPNAME = 'ns'\n")
   string(APPEND lock_contents "BUILD_PROFILE = '${build_profile}'\n")
   string(APPEND lock_contents "VERSION = '${NS3_VER}' \n")
+  string(APPEND lock_contents
+         "BUILD_VERSION_STRING = '${BUILD_VERSION_STRING}' \n"
+  )
   string(APPEND lock_contents "PYTHON = ['${Python3_EXECUTABLE}']\n")
 
   mark_as_advanced(VALGRIND)
@@ -91,6 +95,8 @@ function(write_lock)
   else()
     string(APPEND lock_contents "VALGRIND_FOUND = True \n")
   endif()
+
+  string(APPEND lock_contents "CMAKE_PRESET = '${NS3_CMAKE_PRESET}'\n")
 
   # Contents previously in ns-3-dev/build/build-status.py
   string(APPEND lock_contents "\n\n")
@@ -112,6 +118,8 @@ function(write_lock)
     set(lock_filename .lock-ns3_darwin_build)
   elseif(WIN32)
     set(lock_filename .lock-ns3_win32_build)
+  elseif(BSD)
+    set(lock_filename .lock-ns3_bsd_build)
   else()
     message(FATAL_ERROR "Platform not supported")
   endif()

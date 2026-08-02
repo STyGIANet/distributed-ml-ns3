@@ -2,19 +2,25 @@ set(emu_sources)
 set(emu_headers)
 set(emu_features)
 set(emu_libraries)
-if(${ENABLE_EMU})
-  set(emu_sources
-      helper/emu-epc-helper.cc
+if(DEFINED
+   ENABLE_EMUNETDEV
+)
+  if(${ENABLE_EMU}
+     AND ${ENABLE_EMUNETDEV}
   )
-  set(emu_headers
-      helper/emu-epc-helper.h
-  )
-  set(emu_features
-      EmuFdNetDevice
-  )
-  set(emu_libraries
-      ${libfd-net-device}
-  )
+    set(emu_sources
+        helper/emu-epc-helper.cc
+    )
+    set(emu_headers
+        helper/emu-epc-helper.h
+    )
+    set(emu_features
+        EmuFdNetDevice
+    )
+    set(emu_libraries
+        ${libfd-net-device}
+    )
+  endif()
 endif()
 
 set(source_files
@@ -335,6 +341,7 @@ set(test_sources
     test/test-lte-antenna.cc
     test/test-lte-epc-e2e-data.cc
     test/test-lte-handover-delay.cc
+    test/test-lte-handover-failure.cc
     test/test-lte-handover-target.cc
     test/test-lte-rlc-header.cc
     test/test-lte-rrc.cc
@@ -348,16 +355,14 @@ build_lib(
   HEADER_FILES ${header_files}
   LIBRARIES_TO_LINK
     ${emu_libraries}
-    ${libcore}
-    ${libnetwork}
     ${libspectrum}
-    ${libstats}
     ${libbuildings}
     ${libvirtual-net-device}
     ${libpoint-to-point}
     ${libapplications}
-    ${libinternet}
     ${libcsma}
+    ${libconfig-store}
   TEST_SOURCES ${test_sources}
   MODULE_ENABLED_FEATURES ${emu_features}
+  GENERATE_EXPORT_HEADER
 )

@@ -101,11 +101,11 @@ HybridSimulatorImpl::Stop (void)
     }
 }
 
-void
+EventId
 HybridSimulatorImpl::Stop (Time const &delay)
 {
   NS_LOG_FUNCTION (this << delay.GetTimeStep ());
-  Simulator::Schedule (delay, &Simulator::Stop);
+  return Simulator::Schedule (delay, &Simulator::Stop);
 }
 
 EventId
@@ -187,7 +187,7 @@ HybridSimulatorImpl::IsExpired (const EventId &id) const
   if (id.GetUid () == EventId::DESTROY)
     {
       // destroy events.
-      if (id.PeekEventImpl () == 0 || id.PeekEventImpl ()->IsCancelled ())
+      if (id.PeekEventImpl () == nullptr || id.PeekEventImpl ()->IsCancelled ())
         {
           return true;
         }
@@ -363,7 +363,7 @@ HybridSimulatorImpl::Partition ()
                 {
                   Ptr<NetDevice> localNetDevice = node->GetDevice (i);
                   Ptr<Channel> channel = localNetDevice->GetChannel ();
-                  if (channel == 0)
+                  if (channel == nullptr)
                     {
                       continue;
                     }

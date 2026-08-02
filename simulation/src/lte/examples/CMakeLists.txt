@@ -32,14 +32,23 @@ foreach(
     NAME ${example}
     SOURCE_FILES ${example}.cc
     LIBRARIES_TO_LINK ${liblte}
+                      ${libconfig-store}
   )
 endforeach()
 
-if(${ENABLE_EMU})
-  build_lib_example(
-    NAME lena-simple-epc-emu
-    SOURCE_FILES lena-simple-epc-emu.cc
-    LIBRARIES_TO_LINK ${liblte}
-                      ${fd-net-device}
+if(DEFINED
+   ENABLE_EMUNETDEV
+)
+  if(${ENABLE_EMU}
+     AND ${ENABLE_EMUNETDEV}
   )
+    build_lib_example(
+      NAME lena-simple-epc-emu
+      SOURCE_FILES lena-simple-epc-emu.cc
+      LIBRARIES_TO_LINK
+        ${liblte}
+        ${libfd-net-device}
+        ${libconfig-store}
+    )
+  endif()
 endif()

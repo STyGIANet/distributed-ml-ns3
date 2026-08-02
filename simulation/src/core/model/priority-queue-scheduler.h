@@ -1,19 +1,7 @@
-/* -*- Mode:C++; c-file-style:"gnu"; indent-tabs-mode:nil; -*- */
 /*
  * Copyright (c) 2006 INRIA
  *
- * This program is free software; you can redistribute it and/or modify
- * it under the terms of the GNU General Public License version 2 as
- * published by the Free Software Foundation;
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program; if not, write to the Free Software
- * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
+ * SPDX-License-Identifier: GPL-2.0-only
  *
  * Author: Mathieu Lacage <mathieu.lacage@sophia.inria.fr>
  */
@@ -22,28 +10,30 @@
 #define PRIORITY_QUEUE_SCHEDULER_H
 
 #include "scheduler.h"
-#include <functional>
+
 #include <algorithm>
+#include <functional>
+#include <queue>
 #include <stdint.h>
 #include <utility>
-#include <queue>
 
 /**
- * \file
- * \ingroup scheduler
+ * @file
+ * @ingroup scheduler
  * Declaration of ns3::PriorityQueueScheduler class.
  */
 
-namespace ns3 {
+namespace ns3
+{
 
 /**
- * \ingroup scheduler
- * \brief a std::priority_queue event scheduler
+ * @ingroup scheduler
+ * @brief a std::priority_queue event scheduler
  *
  * This class implements an event scheduler using
  * `std::priority_queue` on a `std::vector`.
  *
- * \par Time Complexity
+ * @par Time Complexity
  *
  * Operation    | Amortized %Time  | Reason
  * :----------- | :--------------- | :-----
@@ -53,7 +43,7 @@ namespace ns3 {
  * Remove()     | Linear           | `std::find()` and `std::make_heap()`
  * RemoveNext() | Logarithmic      | `std::pop_heap()`
  *
- * \par Memory Complexity
+ * @par Memory Complexity
  *
  * Category  | Memory                           | Reason
  * :-------- | :------------------------------- | :-----
@@ -63,50 +53,47 @@ namespace ns3 {
  */
 class PriorityQueueScheduler : public Scheduler
 {
-public:
-  /**
-   *  Register this type.
-   *  \return The object TypeId.
-   */
-  static TypeId GetTypeId (void);
-
-  /** Constructor. */
-  PriorityQueueScheduler ();
-  /** Destructor. */
-  virtual ~PriorityQueueScheduler ();
-
-  // Inherited
-  virtual void Insert (const Scheduler::Event &ev);
-  virtual bool IsEmpty (void) const;
-  virtual Scheduler::Event PeekNext (void) const;
-  virtual Scheduler::Event RemoveNext (void);
-  virtual void Remove (const Scheduler::Event &ev);
-
-private:
-
-  /**
-   * Custom priority_queue which supports remove,
-   * and returns entries in _increasing_ time order.
-   */
-  class EventPriorityQueue :
-    public std::priority_queue<Scheduler::Event,
-                               std::vector <Scheduler::Event>,
-                               std::greater<Scheduler::Event> >
-  {
   public:
-
     /**
-     * \copydoc PriorityQueueScheduler::Remove()
-     * \returns \c true if the event was found, false otherwise.
+     *  Register this type.
+     *  @return The object TypeId.
      */
-    bool remove(const Scheduler::Event &ev);
-    
-  };  // class EventPriorityQueue
+    static TypeId GetTypeId();
 
-  /** The event queue. */
-  EventPriorityQueue m_queue;
+    /** Constructor. */
+    PriorityQueueScheduler();
+    /** Destructor. */
+    ~PriorityQueueScheduler() override;
 
-};  // class PriorityQueueScheduler
+    // Inherited
+    void Insert(const Scheduler::Event& ev) override;
+    bool IsEmpty() const override;
+    Scheduler::Event PeekNext() const override;
+    Scheduler::Event RemoveNext() override;
+    void Remove(const Scheduler::Event& ev) override;
+
+  private:
+    /**
+     * Custom priority_queue which supports remove,
+     * and returns entries in _increasing_ time order.
+     */
+    class EventPriorityQueue : public std::priority_queue<Scheduler::Event,
+                                                          std::vector<Scheduler::Event>,
+                                                          std::greater<>>
+    {
+      public:
+        /**
+         * @copydoc PriorityQueueScheduler::Remove()
+         * @returns \c true if the event was found, false otherwise.
+         */
+        bool remove(const Scheduler::Event& ev);
+
+        // end of class EventPriorityQueue
+    };
+
+    /** The event queue. */
+    EventPriorityQueue m_queue;
+};
 
 } // namespace ns3
 

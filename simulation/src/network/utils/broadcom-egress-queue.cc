@@ -171,7 +171,7 @@ namespace ns3 {
 	{
 		NS_LOG_FUNCTION(this);
 		Ptr<Packet> packet = DoDequeueRR(paused);
-		if (packet != 0)
+		if (packet != nullptr)
 		{
 			NS_ASSERT(m_nBytes >= packet->GetSize());
 			NS_ASSERT(m_nPackets > 0);

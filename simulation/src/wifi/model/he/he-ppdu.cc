@@ -1,548 +1,1000 @@
-/* -*- Mode:C++; c-file-style:"gnu"; indent-tabs-mode:nil; -*- */
 /*
  * Copyright (c) 2020 Orange Labs
  *
- * This program is free software; you can redistribute it and/or modify
- * it under the terms of the GNU General Public License version 2 as
- * published by the Free Software Foundation;
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program; if not, write to the Free Software
- * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
+ * SPDX-License-Identifier: GPL-2.0-only
  *
  * Author: Rediet <getachew.redieteab@orange.com>
  *         Muhammad Iqbal Rochman <muhiqbalcr@uchicago.edu>
  *         Sébastien Deronne <sebastien.deronne@gmail.com> (HeSigHeader)
  */
 
+#include "he-ppdu.h"
+
+#include "he-phy.h"
+
+#include "ns3/log.h"
+#include "ns3/wifi-phy-operating-channel.h"
 #include "ns3/wifi-phy.h"
 #include "ns3/wifi-psdu.h"
 #include "ns3/wifi-utils.h"
-#include "he-phy.h"
-#include "he-ppdu.h"
-#include "ns3/log.h"
 
-namespace ns3 {
+#include <algorithm>
+#include <numeric>
 
-NS_LOG_COMPONENT_DEFINE ("HePpdu");
-
-std::ostream& operator<< (std::ostream& os, const HePpdu::TxPsdFlag &flag)
+namespace ns3
 {
-  switch (flag)
+
+NS_LOG_COMPONENT_DEFINE("HePpdu");
+
+std::ostream&
+operator<<(std::ostream& os, const HePpdu::TxPsdFlag& flag)
+{
+    switch (flag)
     {
-      case HePpdu::PSD_NON_HE_TB:
-        return (os << "PSD_NON_HE_TB");
-      case HePpdu::PSD_HE_TB_NON_OFDMA_PORTION:
-        return (os << "PSD_HE_TB_NON_OFDMA_PORTION");
-      case HePpdu::PSD_HE_TB_OFDMA_PORTION:
-        return (os << "PSD_HE_TB_OFDMA_PORTION");
-      default:
-        NS_FATAL_ERROR ("Invalid PSD flag");
+    case HePpdu::PSD_NON_HE_PORTION:
+        return (os << "PSD_NON_HE_PORTION");
+    case HePpdu::PSD_HE_PORTION:
+        return (os << "PSD_HE_PORTION");
+    default:
+        NS_FATAL_ERROR("Invalid PSD flag");
         return (os << "INVALID");
     }
 }
 
-HePpdu::HePpdu (const WifiConstPsduMap & psdus, const WifiTxVector& txVector, Time ppduDuration,
-                WifiPhyBand band, uint64_t uid, TxPsdFlag flag, uint8_t p20Index)
-  : OfdmPpdu (psdus.begin ()->second, txVector, band, uid, false) //don't instantiate LSigHeader of OfdmPpdu
+HePpdu::HePpdu(const WifiConstPsduMap& psdus,
+               const WifiTxVector& txVector,
+               const WifiPhyOperatingChannel& channel,
+               Time ppduDuration,
+               uint64_t uid,
+               TxPsdFlag flag,
+               bool instantiateHeaders /* = true */)
+    : OfdmPpdu(psdus.begin()->second,
+               txVector,
+               channel,
+               uid,
+               false), // don't instantiate LSigHeader of OfdmPpdu
+      m_txPsdFlag(flag)
 {
-  NS_LOG_FUNCTION (this << psdus << txVector << ppduDuration << band << uid << flag);
+    NS_LOG_FUNCTION(this << psdus << txVector << channel << ppduDuration << uid << flag
+                         << instantiateHeaders);
 
-  //overwrite with map (since only first element used by OfdmPpdu)
-  m_psdus.begin ()->second = 0;
-  m_psdus.clear ();
-  m_psdus = psdus;
-  if (IsMu ())
+    // overwrite with map (since only first element used by OfdmPpdu)
+    m_psdus.begin()->second = nullptr;
+    m_psdus.clear();
+    m_psdus = psdus;
+    if (instantiateHeaders)
     {
-      for (auto heMuUserInfo : txVector.GetHeMuUserInfoMap ())
-        {
-          // Set RU PHY index
-          heMuUserInfo.second.ru.SetPhyIndex (txVector.GetChannelWidth (), p20Index);
-          auto [it, ret] = m_muUserInfos.emplace (heMuUserInfo);
-          NS_ABORT_MSG_IF (!ret, "STA-ID " << heMuUserInfo.first << " already present");
-        }
+        SetPhyHeaders(txVector, ppduDuration);
     }
-
-  SetPhyHeaders (txVector, ppduDuration);
-  SetTxPsdFlag (flag);
 }
 
-HePpdu::HePpdu (Ptr<const WifiPsdu> psdu, const WifiTxVector& txVector, Time ppduDuration,
-                WifiPhyBand band, uint64_t uid)
-  : OfdmPpdu (psdu, txVector, band, uid, false) //don't instantiate LSigHeader of OfdmPpdu
+HePpdu::HePpdu(Ptr<const WifiPsdu> psdu,
+               const WifiTxVector& txVector,
+               const WifiPhyOperatingChannel& channel,
+               Time ppduDuration,
+               uint64_t uid,
+               bool instantiateHeaders /* = true */)
+    : OfdmPpdu(psdu,
+               txVector,
+               channel,
+               uid,
+               false), // don't instantiate LSigHeader of OfdmPpdu
+      m_txPsdFlag(PSD_NON_HE_PORTION)
 {
-  NS_LOG_FUNCTION (this << psdu << txVector << ppduDuration << band << uid);
-  NS_ASSERT (!IsMu ());
-  SetPhyHeaders (txVector, ppduDuration);
-  SetTxPsdFlag (PSD_NON_HE_TB);
-}
-
-HePpdu::~HePpdu ()
-{
+    NS_LOG_FUNCTION(this << psdu << txVector << channel << ppduDuration << uid
+                         << instantiateHeaders);
+    NS_ASSERT(!IsMu());
+    if (instantiateHeaders)
+    {
+        SetPhyHeaders(txVector, ppduDuration);
+    }
 }
 
 void
-HePpdu::SetPhyHeaders (const WifiTxVector& txVector, Time ppduDuration)
+HePpdu::SetPhyHeaders(const WifiTxVector& txVector, Time ppduDuration)
 {
-  NS_LOG_FUNCTION (this << txVector << ppduDuration);
-  uint8_t sigExtension = 0;
-  if (m_band == WIFI_PHY_BAND_2_4GHZ)
+    NS_LOG_FUNCTION(this << txVector << ppduDuration);
+    SetLSigHeader(ppduDuration);
+    SetHeSigHeader(txVector);
+}
+
+void
+HePpdu::SetLSigHeader(Time ppduDuration)
+{
+    uint8_t sigExtension = 0;
+    NS_ASSERT(m_operatingChannel.IsSet());
+    if (m_operatingChannel.GetPhyBand() == WIFI_PHY_BAND_2_4GHZ)
     {
-      sigExtension = 6;
+        sigExtension = 6;
     }
-  uint8_t m = 0;
-  if ((m_preamble == WIFI_PREAMBLE_HE_SU) || (m_preamble == WIFI_PREAMBLE_HE_TB))
+    uint8_t m = IsDlMu() ? 1 : 2;
+    uint16_t length = ((ceil((static_cast<double>(ppduDuration.GetNanoSeconds() - (20 * 1000) -
+                                                  (sigExtension * 1000)) /
+                              1000) /
+                             4.0) *
+                        3) -
+                       3 - m);
+    m_lSig.SetLength(length);
+}
+
+void
+HePpdu::SetHeSigHeader(const WifiTxVector& txVector)
+{
+    const auto bssColor = txVector.GetBssColor();
+    NS_ASSERT(bssColor < 64);
+    if (ns3::IsUlMu(m_preamble))
     {
-      m = 2;
+        m_heSig.emplace<HeTbSigHeader>(HeTbSigHeader{
+            .m_bssColor = bssColor,
+            .m_bandwidth = GetChannelWidthEncodingFromMhz(txVector.GetChannelWidth())});
     }
-  else if (m_preamble == WIFI_PREAMBLE_HE_MU)
+    else if (ns3::IsDlMu(m_preamble))
     {
-      m = 1;
+        const auto p20Index = m_operatingChannel.GetPrimaryChannelIndex(MHz_u{20});
+        const uint8_t noMuMimoUsers{0};
+        m_heSig.emplace<HeMuSigHeader>(HeMuSigHeader{
+            .m_bssColor = bssColor,
+            .m_bandwidth = GetChannelWidthEncodingFromMhz(txVector.GetChannelWidth()),
+            .m_sigBMcs = txVector.GetSigBMode().GetMcsValue(),
+            .m_muMimoUsers = (txVector.IsSigBCompression()
+                                  ? GetMuMimoUsersEncoding(txVector.GetHeMuUserInfoMap().size())
+                                  : noMuMimoUsers),
+            .m_sigBCompression = txVector.IsSigBCompression(),
+            .m_giLtfSize = GetGuardIntervalAndNltfEncoding(txVector.GetGuardInterval(),
+                                                           2 /*NLTF currently unused*/),
+            .m_ruAllocation = txVector.GetRuAllocation(p20Index),
+            .m_contentChannels = GetHeSigBContentChannels(txVector, p20Index),
+            .m_center26ToneRuIndication =
+                (txVector.GetChannelWidth() >= MHz_u{80})
+                    ? std::optional{txVector.GetCenter26ToneRuIndication()}
+                    : std::nullopt});
     }
-  else
+    else
     {
-      NS_ASSERT_MSG (false, "Unsupported preamble type");
+        const auto mcs = txVector.GetMode().GetMcsValue();
+        NS_ASSERT(mcs <= 11);
+        m_heSig.emplace<HeSuSigHeader>(HeSuSigHeader{
+            .m_bssColor = bssColor,
+            .m_mcs = mcs,
+            .m_bandwidth = GetChannelWidthEncodingFromMhz(txVector.GetChannelWidth()),
+            .m_giLtfSize = GetGuardIntervalAndNltfEncoding(txVector.GetGuardInterval(),
+                                                           2 /*NLTF currently unused*/),
+            .m_nsts = GetNstsEncodingFromNss(txVector.GetNss())});
     }
-  uint16_t length = ((ceil ((static_cast<double> (ppduDuration.GetNanoSeconds () - (20 * 1000) - (sigExtension * 1000)) / 1000) / 4.0) * 3) - 3 - m);
-  m_lSig.SetLength (length);
-  if (IsDlMu ())
-    {
-      m_heSig.SetMuFlag (true);
-    }
-  else if (!IsUlMu ())
-    {
-      m_heSig.SetMcs (txVector.GetMode ().GetMcsValue ());
-      m_heSig.SetNStreams (txVector.GetNss ());
-    }
-  m_heSig.SetBssColor (txVector.GetBssColor ());
-  m_heSig.SetChannelWidth (m_channelWidth);
-  m_heSig.SetGuardIntervalAndLtfSize (txVector.GetGuardInterval (), 2/*NLTF currently unused*/);
 }
 
 WifiTxVector
-HePpdu::DoGetTxVector (void) const
+HePpdu::DoGetTxVector() const
 {
-  WifiTxVector txVector;
-  txVector.SetPreambleType (m_preamble);
-  txVector.SetMode (HePhy::GetHeMcs (m_heSig.GetMcs ()));
-  txVector.SetChannelWidth (m_heSig.GetChannelWidth ());
-  txVector.SetNss (m_heSig.GetNStreams ());
-  txVector.SetGuardInterval (m_heSig.GetGuardInterval ());
-  txVector.SetBssColor (m_heSig.GetBssColor ());
-  txVector.SetLength (m_lSig.GetLength ());
-  txVector.SetAggregation (m_psdus.size () > 1 || m_psdus.begin ()->second->IsAggregate ());
-  for (auto const& muUserInfo : m_muUserInfos)
+    WifiTxVector txVector;
+    txVector.SetPreambleType(m_preamble);
+    SetTxVectorFromPhyHeaders(txVector);
+    return txVector;
+}
+
+void
+HePpdu::SetTxVectorFromPhyHeaders(WifiTxVector& txVector) const
+{
+    txVector.SetLength(m_lSig.GetLength());
+    txVector.SetAggregation(m_psdus.size() > 1 || m_psdus.begin()->second->IsAggregate());
+    if (!IsMu())
     {
-      txVector.SetHeMuUserInfo (muUserInfo.first, muUserInfo.second);
+        auto heSigHeader = std::get_if<HeSuSigHeader>(&m_heSig);
+        NS_ASSERT(heSigHeader && (heSigHeader->m_format == 1));
+        txVector.SetMode(HePhy::GetHeMcs(heSigHeader->m_mcs));
+        txVector.SetNss(GetNssFromNstsEncoding(heSigHeader->m_nsts));
+        txVector.SetChannelWidth(GetChannelWidthMhzFromEncoding(heSigHeader->m_bandwidth));
+        txVector.SetGuardInterval(GetGuardIntervalFromEncoding(heSigHeader->m_giLtfSize));
+        txVector.SetBssColor(heSigHeader->m_bssColor);
     }
-  return txVector;
+    else if (IsUlMu())
+    {
+        auto heSigHeader = std::get_if<HeTbSigHeader>(&m_heSig);
+        NS_ASSERT(heSigHeader && (heSigHeader->m_format == 0));
+        txVector.SetChannelWidth(GetChannelWidthMhzFromEncoding(heSigHeader->m_bandwidth));
+        txVector.SetBssColor(heSigHeader->m_bssColor);
+    }
+    else if (IsDlMu())
+    {
+        auto heSigHeader = std::get_if<HeMuSigHeader>(&m_heSig);
+        NS_ASSERT(heSigHeader);
+        txVector.SetChannelWidth(GetChannelWidthMhzFromEncoding(heSigHeader->m_bandwidth));
+        txVector.SetGuardInterval(GetGuardIntervalFromEncoding(heSigHeader->m_giLtfSize));
+        txVector.SetBssColor(heSigHeader->m_bssColor);
+        SetHeMuUserInfos(txVector,
+                         WIFI_MOD_CLASS_HE,
+                         heSigHeader->m_ruAllocation,
+                         heSigHeader->m_center26ToneRuIndication,
+                         heSigHeader->m_contentChannels,
+                         heSigHeader->m_sigBCompression,
+                         GetMuMimoUsersFromEncoding(heSigHeader->m_muMimoUsers));
+        txVector.SetSigBMode(HePhy::GetVhtMcs(heSigHeader->m_sigBMcs));
+        const auto p20Index = m_operatingChannel.GetPrimaryChannelIndex(MHz_u{20});
+        txVector.SetRuAllocation(heSigHeader->m_ruAllocation, p20Index);
+        if (heSigHeader->m_center26ToneRuIndication.has_value())
+        {
+            txVector.SetCenter26ToneRuIndication(heSigHeader->m_center26ToneRuIndication.value());
+        }
+        if (heSigHeader->m_sigBCompression)
+        {
+            NS_ASSERT(GetMuMimoUsersFromEncoding(heSigHeader->m_muMimoUsers) ==
+                      txVector.GetHeMuUserInfoMap().size());
+        }
+    }
+}
+
+WifiRu::RuSpec
+HePpdu::GetRuSpec(std::size_t ruAllocIndex, MHz_u bw, RuType ruType, std::size_t phyIndex) const
+{
+    auto isPrimary80{true};
+    auto index{phyIndex};
+    if (bw > MHz_u{80})
+    {
+        const auto isLow80 = ruAllocIndex < 4;
+        const auto p20Index = m_operatingChannel.GetPrimaryChannelIndex(MHz_u{20});
+        const auto primary80IsLower80 = (p20Index < bw / MHz_u{40});
+        if (!isLow80)
+        {
+            const auto numRusP80 = HeRu::GetRusOfType(MHz_u{80}, ruType).size();
+            index -= (ruType == RuType::RU_26_TONE) ? (numRusP80 - 1) : numRusP80;
+        }
+        isPrimary80 = ((primary80IsLower80 && isLow80) || (!primary80IsLower80 && !isLow80));
+    }
+    if ((ruType == RuType::RU_26_TONE) && (ruAllocIndex >= 2) && (index >= 19))
+    {
+        index++;
+    }
+    return HeRu::RuSpec{ruType, index, isPrimary80};
+}
+
+void
+HePpdu::SetHeMuUserInfos(WifiTxVector& txVector,
+                         WifiModulationClass mc,
+                         const RuAllocation& ruAllocation,
+                         std::optional<Center26ToneRuIndication> center26ToneRuIndication,
+                         const HeSigBContentChannels& contentChannels,
+                         bool sigBcompression,
+                         uint8_t numMuMimoUsers) const
+{
+    NS_ASSERT(ruAllocation.size() == Count20MHzSubchannels(txVector.GetChannelWidth()));
+    std::vector<uint8_t> remainingRuAllocIndices(ruAllocation.size());
+    std::iota(remainingRuAllocIndices.begin(), remainingRuAllocIndices.end(), 0);
+    std::size_t contentChannelIndex = 0;
+    std::size_t ruAllocIndex = 0;
+    for (const auto& contentChannel : contentChannels)
+    {
+        std::size_t numRusLeft = 0;
+        std::size_t numUsersLeft = 0;
+        ruAllocIndex = remainingRuAllocIndices.front();
+        std::size_t numUsersLeftInCc = contentChannel.size();
+        if (contentChannel.empty())
+        {
+            const auto pos = std::find(remainingRuAllocIndices.cbegin(),
+                                       remainingRuAllocIndices.cend(),
+                                       ruAllocIndex);
+            remainingRuAllocIndices.erase(pos);
+            ++contentChannelIndex;
+            continue;
+        }
+        for (const auto& userInfo : contentChannel)
+        {
+            if (center26ToneRuIndication && (numUsersLeftInCc == 1))
+            {
+                // handle central 26 tones
+                if ((contentChannelIndex == 0) &&
+                    ((*center26ToneRuIndication ==
+                      Center26ToneRuIndication::CENTER_26_TONE_RU_LOW_80_MHZ_ALLOCATED) ||
+                     (*center26ToneRuIndication ==
+                      Center26ToneRuIndication::CENTER_26_TONE_RU_LOW_AND_HIGH_80_MHZ_ALLOCATED)))
+                {
+                    txVector.SetHeMuUserInfo(
+                        userInfo.staId,
+                        {HeRu::RuSpec{RuType::RU_26_TONE, 19, true}, userInfo.mcs, userInfo.nss});
+                    continue;
+                }
+                else if ((contentChannelIndex == 1) &&
+                         ((*center26ToneRuIndication ==
+                           Center26ToneRuIndication::CENTER_26_TONE_RU_HIGH_80_MHZ_ALLOCATED) ||
+                          (*center26ToneRuIndication ==
+                           Center26ToneRuIndication::
+                               CENTER_26_TONE_RU_LOW_AND_HIGH_80_MHZ_ALLOCATED)))
+                {
+                    txVector.SetHeMuUserInfo(
+                        userInfo.staId,
+                        {HeRu::RuSpec{RuType::RU_26_TONE, 19, false}, userInfo.mcs, userInfo.nss});
+                    continue;
+                }
+            }
+            NS_ASSERT(ruAllocIndex < ruAllocation.size());
+            auto ruSpecs = WifiRu::GetRuSpecs(ruAllocation.at(ruAllocIndex), mc);
+            while (ruSpecs.empty() && (ruAllocIndex < ruAllocation.size()))
+            {
+                const auto pos = std::find(remainingRuAllocIndices.cbegin(),
+                                           remainingRuAllocIndices.cend(),
+                                           ruAllocIndex);
+                remainingRuAllocIndices.erase(pos);
+                ruAllocIndex += 2;
+                NS_ASSERT(ruAllocIndex < ruAllocation.size());
+                ruSpecs = WifiRu::GetRuSpecs(ruAllocation.at(ruAllocIndex), mc);
+            }
+            if (numRusLeft == 0)
+            {
+                numRusLeft = ruSpecs.size();
+            }
+            if (numUsersLeft == 0)
+            {
+                if (sigBcompression)
+                {
+                    numUsersLeft = numMuMimoUsers;
+                }
+                else
+                {
+                    // not MU-MIMO
+                    numUsersLeft = 1;
+                }
+            }
+            auto ruIndex = (ruSpecs.size() - numRusLeft);
+            const auto ruSpec = ruSpecs.at(ruIndex);
+            auto ruType = WifiRu::GetRuType(ruSpec);
+            if (sigBcompression)
+            {
+                ruType = WifiRu::GetRuType(ruAllocation.size() * MHz_u{20});
+            }
+            const auto ruBw = WifiRu::GetBandwidth(ruType);
+            const auto num20MhzSubchannelsInRu =
+                (ruBw < MHz_u{20}) ? 1 : Count20MHzSubchannels(ruBw);
+            if (userInfo.staId != NO_USER_STA_ID)
+            {
+                const std::size_t numRus =
+                    (ruBw > MHz_u{20}) ? 1 : HeRu::GetNRus(MHz_u{20}, ruType);
+                const std::size_t ruIndexOffset = (ruBw < MHz_u{20})
+                                                      ? (numRus * ruAllocIndex)
+                                                      : (ruAllocIndex / num20MhzSubchannelsInRu);
+                std::size_t phyIndex = WifiRu::GetIndex(ruSpecs.at(ruIndex)) + ruIndexOffset;
+                const auto ru{
+                    GetRuSpec(ruAllocIndex, txVector.GetChannelWidth(), ruType, phyIndex)};
+                txVector.SetHeMuUserInfo(userInfo.staId, {ru, userInfo.mcs, userInfo.nss});
+            }
+            numRusLeft--;
+            numUsersLeft--;
+            numUsersLeftInCc--;
+            if (numRusLeft == 0 && numUsersLeft == 0)
+            {
+                const auto pos = std::find(remainingRuAllocIndices.cbegin(),
+                                           remainingRuAllocIndices.cend(),
+                                           ruAllocIndex);
+                remainingRuAllocIndices.erase(pos);
+                ruAllocIndex += num20MhzSubchannelsInRu;
+                if (ruAllocIndex % 2 != contentChannelIndex)
+                {
+                    ++ruAllocIndex;
+                }
+            }
+        }
+        contentChannelIndex++;
+    }
 }
 
 Time
-HePpdu::GetTxDuration (void) const
+HePpdu::GetTxDuration() const
 {
-  Time ppduDuration = Seconds (0);
-  const WifiTxVector& txVector = GetTxVector ();
-  Time tSymbol = NanoSeconds (12800 + txVector.GetGuardInterval ());
-  Time preambleDuration = WifiPhy::CalculatePhyPreambleAndHeaderDuration (txVector);
-  uint8_t sigExtension = 0;
-  if (m_band == WIFI_PHY_BAND_2_4GHZ)
-    {
-      sigExtension = 6;
-    }
-  uint8_t m = IsDlMu () ? 1 : 2;
-  //Equation 27-11 of IEEE P802.11ax/D4.0
-  Time calculatedDuration = MicroSeconds (((ceil (static_cast<double> (m_lSig.GetLength () + 3 + m) / 3)) * 4) + 20 + sigExtension);
-  uint32_t nSymbols = floor (static_cast<double> ((calculatedDuration - preambleDuration).GetNanoSeconds () - (sigExtension * 1000)) / tSymbol.GetNanoSeconds ());
-  ppduDuration = preambleDuration + (nSymbols * tSymbol) + MicroSeconds (sigExtension);
-  return ppduDuration;
+    Time ppduDuration;
+    const auto& txVector = GetTxVector();
+    const auto length = m_lSig.GetLength();
+    const auto tSymbol = HePhy::GetSymbolDuration(txVector.GetGuardInterval());
+    const auto preambleDuration = WifiPhy::CalculatePhyPreambleAndHeaderDuration(txVector);
+    NS_ASSERT(m_operatingChannel.IsSet());
+    uint8_t sigExtension = (m_operatingChannel.GetPhyBand() == WIFI_PHY_BAND_2_4GHZ) ? 6 : 0;
+    uint8_t m = IsDlMu() ? 1 : 2;
+    // Equation 27-11 of IEEE P802.11ax/D4.0
+    const auto calculatedDuration =
+        MicroSeconds(((ceil(static_cast<double>(length + 3 + m) / 3)) * 4) + 20 + sigExtension);
+    NS_ASSERT(calculatedDuration > preambleDuration);
+    uint32_t nSymbols =
+        floor(static_cast<double>((calculatedDuration - preambleDuration).GetNanoSeconds() -
+                                  (sigExtension * 1000)) /
+              tSymbol.GetNanoSeconds());
+    return (preambleDuration + (nSymbols * tSymbol) + MicroSeconds(sigExtension));
 }
 
 Ptr<WifiPpdu>
-HePpdu::Copy (void) const
+HePpdu::Copy() const
 {
-  return ns3::Copy (Ptr (this));
+    return Ptr<WifiPpdu>(new HePpdu(*this), false);
 }
 
 WifiPpduType
-HePpdu::GetType (void) const
+HePpdu::GetType() const
 {
-  switch (m_preamble)
+    switch (m_preamble)
     {
-      case WIFI_PREAMBLE_HE_MU:
+    case WIFI_PREAMBLE_HE_MU:
         return WIFI_PPDU_TYPE_DL_MU;
-      case WIFI_PREAMBLE_HE_TB:
+    case WIFI_PREAMBLE_HE_TB:
         return WIFI_PPDU_TYPE_UL_MU;
-      default:
+    default:
         return WIFI_PPDU_TYPE_SU;
     }
 }
 
 bool
-HePpdu::IsMu (void) const
+HePpdu::IsMu() const
 {
-  return (IsDlMu () || IsUlMu ());
+    return (IsDlMu() || IsUlMu());
 }
 
 bool
-HePpdu::IsDlMu (void) const
+HePpdu::IsDlMu() const
 {
-  return (m_preamble == WIFI_PREAMBLE_HE_MU);
+    return (m_preamble == WIFI_PREAMBLE_HE_MU);
 }
 
 bool
-HePpdu::IsUlMu (void) const
+HePpdu::IsUlMu() const
 {
-  return (m_preamble == WIFI_PREAMBLE_HE_TB);
+    return (m_preamble == WIFI_PREAMBLE_HE_TB);
 }
 
 Ptr<const WifiPsdu>
-HePpdu::GetPsdu (uint8_t bssColor, uint16_t staId /* = SU_STA_ID */) const
+HePpdu::GetPsdu(uint8_t bssColor, uint16_t staId /* = SU_STA_ID */) const
 {
-  if (!IsMu ())
+    if (!IsMu())
     {
-      NS_ASSERT (m_psdus.size () == 1);
-      return m_psdus.at (SU_STA_ID);
+        NS_ASSERT(m_psdus.size() == 1);
+        return m_psdus.at(SU_STA_ID);
     }
-  else if (IsUlMu ())
+
+    if (IsUlMu())
     {
-      NS_ASSERT (m_psdus.size () == 1);
-      if (bssColor == 0 || m_heSig.GetBssColor () == 0 || (bssColor == m_heSig.GetBssColor ()))
+        auto heSigHeader = std::get_if<HeTbSigHeader>(&m_heSig);
+        NS_ASSERT(heSigHeader);
+        NS_ASSERT(m_psdus.size() == 1);
+        if ((bssColor == 0) || (heSigHeader->m_bssColor == 0) ||
+            (bssColor == heSigHeader->m_bssColor))
         {
-          return m_psdus.begin ()->second;
+            return m_psdus.cbegin()->second;
         }
     }
-  else
+    else
     {
-      if (bssColor == 0 || m_heSig.GetBssColor () == 0 || (bssColor == m_heSig.GetBssColor ()))
+        auto heSigHeader = std::get_if<HeMuSigHeader>(&m_heSig);
+        NS_ASSERT(heSigHeader);
+        if ((bssColor == 0) || (heSigHeader->m_bssColor == 0) ||
+            (bssColor == heSigHeader->m_bssColor))
         {
-          auto it = m_psdus.find (staId);
-          if (it != m_psdus.end ())
+            const auto it = m_psdus.find(staId);
+            if (it != m_psdus.cend())
             {
-              return it->second;
+                return it->second;
             }
         }
     }
-  return nullptr;
+    return nullptr;
 }
 
 uint16_t
-HePpdu::GetStaId (void) const
+HePpdu::GetStaId() const
 {
-  NS_ASSERT (IsUlMu ());
-  return m_psdus.begin ()->first;
+    NS_ASSERT(IsUlMu());
+    return m_psdus.begin()->first;
 }
 
-uint16_t
-HePpdu::GetTransmissionChannelWidth (void) const
+MHz_u
+HePpdu::GetTxChannelWidth() const
 {
-  WifiTxVector txVector = GetTxVector ();
-  if (txVector.GetPreambleType () == WIFI_PREAMBLE_HE_TB && GetStaId () != SU_STA_ID)
+    if (const auto& txVector = GetTxVector();
+        txVector.IsValid() && txVector.IsUlMu() && GetStaId() != SU_STA_ID)
     {
-      TxPsdFlag flag = GetTxPsdFlag ();
-      NS_ASSERT (flag > PSD_NON_HE_TB);
-      uint16_t ruWidth = HeRu::GetBandwidth (txVector.GetRu (GetStaId ()).GetRuType ());
-      uint16_t channelWidth = (flag == PSD_HE_TB_NON_OFDMA_PORTION && ruWidth < 20) ? 20 : ruWidth;
-      NS_LOG_INFO ("Use channelWidth=" << channelWidth << " MHz for HE TB from " << GetStaId ()
-                                       << " for " << flag);
-      return channelWidth;
+        TxPsdFlag flag = GetTxPsdFlag();
+        const auto ruWidth = WifiRu::GetBandwidth(WifiRu::GetRuType(txVector.GetRu(GetStaId())));
+        MHz_u channelWidth =
+            (flag == PSD_NON_HE_PORTION && ruWidth < MHz_u{20}) ? MHz_u{20} : ruWidth;
+        NS_LOG_INFO("Use " << channelWidth << " MHz for TB PPDU from " << GetStaId() << " for "
+                           << flag);
+        return channelWidth;
     }
-  else
+    else
     {
-      return OfdmPpdu::GetTransmissionChannelWidth ();
+        return OfdmPpdu::GetTxChannelWidth();
     }
-}
-
-bool
-HePpdu::CanBeReceived (uint16_t txCenterFreq, uint16_t p20MinFreq, uint16_t p20MaxFreq) const
-{
-  NS_LOG_FUNCTION (this << txCenterFreq << p20MinFreq << p20MaxFreq);
-
-  if (IsUlMu ())
-    {
-      // APs are able to receive TB PPDUs sent on a band other than the primary20 channel
-      return true;
-    }
-  return OfdmPpdu::CanBeReceived (txCenterFreq, p20MinFreq, p20MaxFreq);
 }
 
 HePpdu::TxPsdFlag
-HePpdu::GetTxPsdFlag (void) const
+HePpdu::GetTxPsdFlag() const
 {
-  return m_txPsdFlag;
+    return m_txPsdFlag;
 }
 
 void
-HePpdu::SetTxPsdFlag (TxPsdFlag flag)
+HePpdu::SetTxPsdFlag(TxPsdFlag flag) const
 {
-  NS_LOG_FUNCTION (this << flag);
-  NS_ASSERT ((IsUlMu () && flag > PSD_NON_HE_TB) || (!IsUlMu () && flag == PSD_NON_HE_TB));
-  m_txPsdFlag = flag;
+    NS_LOG_FUNCTION(this << flag);
+    m_txPsdFlag = flag;
+}
+
+void
+HePpdu::UpdateTxVectorForUlMu(const std::optional<WifiTxVector>& trigVector) const
+{
+    if (trigVector.has_value())
+    {
+        NS_LOG_FUNCTION(this << trigVector.value());
+    }
+    else
+    {
+        NS_LOG_FUNCTION(this);
+    }
+    if (!m_txVector.has_value())
+    {
+        m_txVector = GetTxVector();
+    }
+    NS_ASSERT(GetModulation() >= WIFI_MOD_CLASS_HE);
+    NS_ASSERT(GetType() == WIFI_PPDU_TYPE_UL_MU);
+    // HE TB PPDU reception needs information from the TRIGVECTOR to be able to receive the PPDU
+    const auto staId = GetStaId();
+    if (trigVector.has_value() && trigVector->IsUlMu() &&
+        (trigVector->GetHeMuUserInfoMap().contains(staId)))
+    {
+        // These information are not carried in HE-SIG-A for a HE TB PPDU,
+        // but they are carried in the Trigger frame soliciting the HE TB PPDU
+        m_txVector->SetGuardInterval(trigVector->GetGuardInterval());
+        m_txVector->SetHeMuUserInfo(staId, trigVector->GetHeMuUserInfo(staId));
+    }
+    else
+    {
+        // Set dummy user info, PPDU will be dropped later after decoding PHY headers.
+        m_txVector->SetHeMuUserInfo(
+            staId,
+            {HeRu::RuSpec{(WifiRu::GetRuType(m_txVector->GetChannelWidth())), 1, true}, 0, 1});
+    }
+}
+
+std::pair<std::size_t, std::size_t>
+HePpdu::GetNumRusPerHeSigBContentChannel(
+    MHz_u channelWidth,
+    WifiModulationClass mc,
+    const RuAllocation& ruAllocation,
+    std::optional<Center26ToneRuIndication> center26ToneRuIndication,
+    bool sigBCompression,
+    uint8_t numMuMimoUsers)
+{
+    std::pair<std::size_t /* number of RUs in content channel 1 */,
+              std::size_t /* number of RUs in content channel 2 */>
+        chSize{0, 0};
+
+    if (sigBCompression)
+    {
+        // If the HE-SIG-B Compression field in the HE-SIG-A field of an HE MU PPDU is 1,
+        // for bandwidths larger than 20 MHz, the AP performs an equitable split of
+        // the User fields between two HE-SIG-B content channels
+        if (channelWidth == MHz_u{20})
+        {
+            return {numMuMimoUsers, 0};
+        }
+        chSize.first = numMuMimoUsers / 2;
+        chSize.second = numMuMimoUsers / 2;
+        if (numMuMimoUsers != (chSize.first + chSize.second))
+        {
+            chSize.first++;
+        }
+        return chSize;
+    }
+
+    NS_ASSERT_MSG(!ruAllocation.empty(), "RU allocation is not set");
+    NS_ASSERT_MSG(ruAllocation.size() == Count20MHzSubchannels(channelWidth),
+                  "RU allocation is not consistent with packet bandwidth");
+
+    switch (static_cast<uint16_t>(channelWidth))
+    {
+    case 40:
+        chSize.second += WifiRu::GetRuSpecs(ruAllocation[1], mc).size();
+        [[fallthrough]];
+    case 20:
+        chSize.first += WifiRu::GetRuSpecs(ruAllocation[0], mc).size();
+        break;
+    default:
+        for (std::size_t n = 0; n < Count20MHzSubchannels(channelWidth);)
+        {
+            std::size_t ccIndex;
+            const auto ruAlloc = ruAllocation.at(n);
+            std::size_t num20MHz{1};
+            const auto ruSpecs = WifiRu::GetRuSpecs(ruAlloc, mc);
+            const auto nRuSpecs = ruSpecs.size();
+            if (nRuSpecs == 1)
+            {
+                const auto ruBw = WifiRu::GetBandwidth(WifiRu::GetRuType(ruSpecs.front()));
+                num20MHz = Count20MHzSubchannels(ruBw);
+            }
+            if (nRuSpecs == 0)
+            {
+                ++n;
+                continue;
+            }
+            if (num20MHz > 1)
+            {
+                ccIndex = (chSize.first <= chSize.second) ? 0 : 1;
+            }
+            else
+            {
+                ccIndex = (n % 2 == 0) ? 0 : 1;
+            }
+            if (ccIndex == 0)
+            {
+                chSize.first += nRuSpecs;
+            }
+            else
+            {
+                chSize.second += nRuSpecs;
+            }
+            if (num20MHz > 1)
+            {
+                const auto skipNumIndices = (ccIndex == 0) ? num20MHz : num20MHz - 1;
+                n += skipNumIndices;
+            }
+            else
+            {
+                ++n;
+            }
+        }
+        break;
+    }
+    if (center26ToneRuIndication)
+    {
+        switch (*center26ToneRuIndication)
+        {
+        case Center26ToneRuIndication::CENTER_26_TONE_RU_LOW_80_MHZ_ALLOCATED:
+            chSize.first++;
+            break;
+        case Center26ToneRuIndication::CENTER_26_TONE_RU_HIGH_80_MHZ_ALLOCATED:
+            chSize.second++;
+            break;
+        case Center26ToneRuIndication::CENTER_26_TONE_RU_LOW_AND_HIGH_80_MHZ_ALLOCATED:
+            chSize.first++;
+            chSize.second++;
+            break;
+        case Center26ToneRuIndication::CENTER_26_TONE_RU_UNALLOCATED:
+        default:
+            break;
+        }
+    }
+    return chSize;
+}
+
+HePpdu::HeSigBContentChannels
+HePpdu::GetHeSigBContentChannels(const WifiTxVector& txVector, uint8_t p20Index)
+{
+    HeSigBContentChannels contentChannels{{}};
+
+    const auto channelWidth = txVector.GetChannelWidth();
+    if (channelWidth > MHz_u{20})
+    {
+        contentChannels.emplace_back();
+    }
+
+    std::optional<HeSigBUserSpecificField> cc1Central26ToneRu;
+    std::optional<HeSigBUserSpecificField> cc2Central26ToneRu;
+
+    const auto& orderedMap = txVector.GetUserInfoMapOrderedByRus(p20Index);
+    RuType prevRuType{RuType::RU_TYPE_MAX};
+    std::size_t prevRuIndex{0};
+    std::size_t prevCcIndex{0};
+    for (const auto& [ru, staIds] : orderedMap)
+    {
+        const auto ruType = WifiRu::GetRuType(ru);
+        auto ruIdx = WifiRu::GetIndex(ru);
+        if ((ruType == RuType::RU_26_TONE) && (ruIdx == 19))
+        {
+            NS_ASSERT(WifiRu::IsHe(ru));
+            const auto staId = *staIds.cbegin();
+            const auto& userInfo = txVector.GetHeMuUserInfo(staId);
+            if (std::get<HeRu::RuSpec>(ru).GetPrimary80MHz())
+            {
+                NS_ASSERT(!cc1Central26ToneRu);
+                cc1Central26ToneRu = HeSigBUserSpecificField{staId, userInfo.nss, userInfo.mcs};
+            }
+            else
+            {
+                NS_ASSERT(!cc2Central26ToneRu);
+                cc2Central26ToneRu = HeSigBUserSpecificField{staId, userInfo.nss, userInfo.mcs};
+            }
+            continue;
+        }
+
+        const auto ruIndex = WifiRu::GetPhyIndex(ru, channelWidth, p20Index);
+        if ((prevRuType < RuType::RU_TYPE_MAX) && (prevRuType != ruType))
+        {
+            prevRuIndex *= WifiRu::GetBandwidth(prevRuType) / WifiRu::GetBandwidth(ruType);
+        }
+        if (ruType >= RuType::RU_484_TONE)
+        {
+            for (auto staId : staIds)
+            {
+                // equal split
+                const auto ccIndex =
+                    (contentChannels.at(0).size() <= contentChannels.at(1).size()) ? 0 : 1;
+                const auto& userInfo = txVector.GetHeMuUserInfo(staId);
+                NS_ASSERT(ru == userInfo.ru);
+                contentChannels[ccIndex].push_back({staId, userInfo.nss, userInfo.mcs});
+            }
+            continue;
+        }
+
+        const auto mc = txVector.GetModulationClass();
+        const auto numRus = WifiRu::GetNRus(MHz_u{20}, ruType, mc);
+        while (prevRuIndex < ruIndex - 1)
+        {
+            std::size_t ccIndex{0};
+            if (channelWidth < MHz_u{40})
+            {
+                // only one content channel
+                ccIndex = 0;
+            }
+            else if (txVector.IsSigBCompression())
+            {
+                // equal split
+                ccIndex = (contentChannels.at(0).size() <= contentChannels.at(1).size()) ? 0 : 1;
+            }
+            else
+            {
+                ccIndex = ((prevRuIndex / numRus) % 2 == 0) ? 0 : 1;
+            }
+            const auto central26TonesRus =
+                WifiRu::GetCentral26TonesRus(channelWidth, prevRuType, mc);
+            const auto isCentral26ToneRu = std::none_of(
+                central26TonesRus.cbegin(),
+                central26TonesRus.cend(),
+                [ruIndex, channelWidth, p20Index](const auto& ruSpec) {
+                    return WifiRu::GetPhyIndex(ruSpec, channelWidth, p20Index) == ruIndex;
+                });
+            if (ruType < RuType::RU_242_TONE && prevCcIndex == ccIndex &&
+                (ruType != RuType::RU_26_TONE || isCentral26ToneRu))
+            {
+                contentChannels[ccIndex].push_back({NO_USER_STA_ID, 0, 0});
+            }
+            ++prevRuIndex;
+            prevCcIndex = ccIndex;
+        }
+        prevRuIndex = ruIndex;
+        prevRuType = ruType;
+        for (auto staId : staIds)
+        {
+            const auto& userInfo = txVector.GetHeMuUserInfo(staId);
+            NS_ASSERT(ru == userInfo.ru);
+            std::size_t ccIndex{0};
+            if (channelWidth < MHz_u{40})
+            {
+                // only one content channel
+                ccIndex = 0;
+            }
+            else if (txVector.IsSigBCompression())
+            {
+                // MU-MIMO: equal split
+                ccIndex = (contentChannels.at(0).size() <= contentChannels.at(1).size()) ? 0 : 1;
+            }
+            else
+            {
+                if (ruType == RuType::RU_26_TONE && ruIdx > 19)
+                {
+                    // "ignore" the center 26-tone RUs in 80 MHz channels
+                    ruIdx--;
+                    if (ruIdx > 37)
+                    {
+                        NS_ASSERT(!WifiRu::IsHe(ru));
+                        ruIdx -= (ruIdx - 19) / 37;
+                    }
+                }
+                ccIndex = (((ruIdx - 1) / numRus) % 2 == 0) ? 0 : 1;
+            }
+            contentChannels.at(ccIndex).push_back({staId, userInfo.nss, userInfo.mcs});
+            prevCcIndex = ccIndex;
+        }
+    }
+
+    if (cc1Central26ToneRu)
+    {
+        contentChannels.at(0).push_back(*cc1Central26ToneRu);
+    }
+    if (cc2Central26ToneRu)
+    {
+        contentChannels.at(1).push_back(*cc2Central26ToneRu);
+    }
+
+    const auto isSigBCompression = txVector.IsSigBCompression();
+    if (!isSigBCompression)
+    {
+        // Add unassigned RUs
+        auto numNumRusPerHeSigBContentChannel = GetNumRusPerHeSigBContentChannel(
+            channelWidth,
+            txVector.GetModulationClass(),
+            txVector.GetRuAllocation(p20Index),
+            txVector.GetCenter26ToneRuIndication(),
+            isSigBCompression,
+            isSigBCompression ? txVector.GetHeMuUserInfoMap().size() : 0);
+        std::size_t contentChannelIndex = 1;
+        for (auto& contentChannel : contentChannels)
+        {
+            const auto totalUsersInContentChannel = (contentChannelIndex == 1)
+                                                        ? numNumRusPerHeSigBContentChannel.first
+                                                        : numNumRusPerHeSigBContentChannel.second;
+            NS_ASSERT(contentChannel.size() <= totalUsersInContentChannel);
+            std::size_t unallocatedRus = totalUsersInContentChannel - contentChannel.size();
+            for (std::size_t i = 0; i < unallocatedRus; i++)
+            {
+                contentChannel.push_back({NO_USER_STA_ID, 0, 0});
+            }
+            contentChannelIndex++;
+        }
+    }
+
+    return contentChannels;
+}
+
+uint32_t
+HePpdu::GetSigBFieldSize(MHz_u channelWidth,
+                         WifiModulationClass mc,
+                         const RuAllocation& ruAllocation,
+                         std::optional<Center26ToneRuIndication> center26ToneRuIndication,
+                         bool sigBCompression,
+                         std::size_t numMuMimoUsers)
+{
+    // Compute the number of bits used by common field.
+    uint32_t commonFieldSize = 0;
+    if (!sigBCompression)
+    {
+        commonFieldSize = 4 /* CRC */ + 6 /* tail */;
+        if (channelWidth <= MHz_u{40})
+        {
+            commonFieldSize += 8; // only one allocation subfield
+        }
+        else
+        {
+            commonFieldSize +=
+                8 * (channelWidth / MHz_u{40}) /* one allocation field per 40 MHz */ +
+                1 /* center RU */;
+        }
+    }
+
+    auto numRusPerContentChannel = GetNumRusPerHeSigBContentChannel(channelWidth,
+                                                                    mc,
+                                                                    ruAllocation,
+                                                                    center26ToneRuIndication,
+                                                                    sigBCompression,
+                                                                    numMuMimoUsers);
+    auto maxNumRusPerContentChannel =
+        std::max(numRusPerContentChannel.first, numRusPerContentChannel.second);
+    auto maxNumUserBlockFields = maxNumRusPerContentChannel /
+                                 2; // handle last user block with single user, if any, further down
+    std::size_t userSpecificFieldSize =
+        maxNumUserBlockFields * (2 * 21 /* user fields (2 users) */ + 4 /* tail */ + 6 /* CRC */);
+    if (maxNumRusPerContentChannel % 2 != 0)
+    {
+        userSpecificFieldSize += 21 /* last user field */ + 4 /* CRC */ + 6 /* tail */;
+    }
+
+    return commonFieldSize + userSpecificFieldSize;
 }
 
 std::string
-HePpdu::PrintPayload (void) const
+HePpdu::PrintPayload() const
 {
-  std::ostringstream ss;
-  if (IsMu ())
+    std::ostringstream ss;
+    if (IsMu())
     {
-      ss << m_psdus;
-      ss << ", " << m_txPsdFlag;
+        ss << m_psdus;
+        ss << ", " << m_txPsdFlag;
     }
-  else
+    else
     {
-      ss << "PSDU=" << m_psdus.at (SU_STA_ID) << " ";
+        ss << "PSDU=" << m_psdus.at(SU_STA_ID) << " ";
     }
-  return ss.str ();
-}
-
-HePpdu::HeSigHeader::HeSigHeader ()
-  : m_format (1),
-    m_bssColor (0),
-    m_ul_dl (0),
-    m_mcs (0),
-    m_spatialReuse (0),
-    m_bandwidth (0),
-    m_gi_ltf_size (0),
-    m_nsts (0),
-    m_mu (false)
-{
-}
-
-HePpdu::HeSigHeader::~HeSigHeader ()
-{
-}
-
-TypeId
-HePpdu::HeSigHeader::GetTypeId (void)
-{
-  static TypeId tid = TypeId ("ns3::HeSigHeader")
-    .SetParent<Header> ()
-    .SetGroupName ("Wifi")
-    .AddConstructor<HeSigHeader> ()
-  ;
-  return tid;
-}
-
-TypeId
-HePpdu::HeSigHeader::GetInstanceTypeId (void) const
-{
-  return GetTypeId ();
-}
-
-void
-HePpdu::HeSigHeader::Print (std::ostream &os) const
-{
-  os << "MCS=" << +m_mcs
-     << " CHANNEL_WIDTH=" << GetChannelWidth ()
-     << " GI=" << GetGuardInterval ()
-     << " NSTS=" << +m_nsts
-     << " BSSColor=" << +m_bssColor
-     << " MU=" << +m_mu;
-}
-
-uint32_t
-HePpdu::HeSigHeader::GetSerializedSize (void) const
-{
-  uint32_t size = 0;
-  size += 4; //HE-SIG-A1
-  size += 4; //HE-SIG-A2
-  if (m_mu)
-    {
-      size += 1; //HE-SIG-B
-    }
-  return size;
-}
-
-void
-HePpdu::HeSigHeader::SetMuFlag (bool mu)
-{
-  m_mu = mu;
-}
-
-void
-HePpdu::HeSigHeader::SetMcs (uint8_t mcs)
-{
-  NS_ASSERT (mcs <= 11);
-  m_mcs = mcs;
+    return ss.str();
 }
 
 uint8_t
-HePpdu::HeSigHeader::GetMcs (void) const
+HePpdu::GetChannelWidthEncodingFromMhz(MHz_u channelWidth)
 {
-  return m_mcs;
-}
-
-void
-HePpdu::HeSigHeader::SetBssColor (uint8_t bssColor)
-{
-  NS_ASSERT (bssColor < 64);
-  m_bssColor = bssColor;
-}
-
-uint8_t
-HePpdu::HeSigHeader::GetBssColor (void) const
-{
-  return m_bssColor;
-}
-
-void
-HePpdu::HeSigHeader::SetChannelWidth (uint16_t channelWidth)
-{
-  if (channelWidth == 160)
+    if (channelWidth == MHz_u{160})
     {
-      m_bandwidth = 3;
+        return 3;
     }
-  else if (channelWidth == 80)
+    else if (channelWidth == MHz_u{80})
     {
-      m_bandwidth = 2;
+        return 2;
     }
-  else if (channelWidth == 40)
+    else if (channelWidth == MHz_u{40})
     {
-      m_bandwidth = 1;
+        return 1;
     }
-  else
+    else
     {
-      m_bandwidth = 0;
+        return 0;
     }
 }
 
-uint16_t
-HePpdu::HeSigHeader::GetChannelWidth (void) const
+MHz_u
+HePpdu::GetChannelWidthMhzFromEncoding(uint8_t bandwidth)
 {
-  if (m_bandwidth == 3)
+    if (bandwidth == 3)
     {
-      return 160;
+        return MHz_u{160};
     }
-  else if (m_bandwidth == 2)
+    else if (bandwidth == 2)
     {
-      return 80;
+        return MHz_u{80};
     }
-  else if (m_bandwidth == 1)
+    else if (bandwidth == 1)
     {
-      return 40;
+        return MHz_u{40};
     }
-  else
+    else
     {
-      return 20;
+        return MHz_u{20};
     }
-}
-
-void
-HePpdu::HeSigHeader::SetGuardIntervalAndLtfSize (uint16_t gi, uint8_t ltf)
-{
-  if (gi == 800 && ltf == 1)
-    {
-      m_gi_ltf_size = 0;
-    }
-  else if (gi == 800 && ltf == 2)
-    {
-      m_gi_ltf_size = 1;
-    }
-  else if (gi == 1600 && ltf == 2)
-    {
-      m_gi_ltf_size = 2;
-    }
-  else
-    {
-      m_gi_ltf_size = 3;
-    }
-}
-
-uint16_t
-HePpdu::HeSigHeader::GetGuardInterval (void) const
-{
-  if (m_gi_ltf_size == 3)
-    {
-      //we currently do not consider DCM nor STBC fields
-      return 3200;
-    }
-  else if (m_gi_ltf_size == 2)
-    {
-      return 1600;
-    }
-  else
-    {
-      return 800;
-    }
-}
-
-void
-HePpdu::HeSigHeader::SetNStreams (uint8_t nStreams)
-{
-  NS_ASSERT (nStreams <= 8);
-  m_nsts = (nStreams - 1);
 }
 
 uint8_t
-HePpdu::HeSigHeader::GetNStreams (void) const
+HePpdu::GetGuardIntervalAndNltfEncoding(Time guardInterval, uint8_t nltf)
 {
-  return (m_nsts + 1);
-}
-
-void
-HePpdu::HeSigHeader::Serialize (Buffer::Iterator start) const
-{
-  //HE-SIG-A1
-  uint8_t byte = m_format & 0x01;
-  byte |= ((m_ul_dl & 0x01) << 2);
-  byte |= ((m_mcs & 0x0f) << 3);
-  start.WriteU8 (byte);
-  uint16_t bytes = (m_bssColor & 0x3f);
-  bytes |= (0x01 << 6); //Reserved set to 1
-  bytes |= ((m_spatialReuse & 0x0f) << 7);
-  bytes |= ((m_bandwidth & 0x03) << 11);
-  bytes |= ((m_gi_ltf_size & 0x03) << 13);
-  bytes |= ((m_nsts & 0x01) << 15);
-  start.WriteU16 (bytes);
-  start.WriteU8 ((m_nsts >> 1) & 0x03);
-
-  //HE-SIG-A2
-  uint32_t sigA2 = 0;
-  sigA2 |= (0x01 << 14); //Set Reserved bit #14 to 1
-  start.WriteU32 (sigA2);
-
-  if (m_mu)
+    const auto gi = guardInterval.GetNanoSeconds();
+    if ((gi == 800) && (nltf == 1))
     {
-      //HE-SIG-B
-      start.WriteU8 (0);
+        return 0;
+    }
+    else if ((gi == 800) && (nltf == 2))
+    {
+        return 1;
+    }
+    else if ((gi == 1600) && (nltf == 2))
+    {
+        return 2;
+    }
+    else
+    {
+        return 3;
     }
 }
 
-uint32_t
-HePpdu::HeSigHeader::Deserialize (Buffer::Iterator start)
+Time
+HePpdu::GetGuardIntervalFromEncoding(uint8_t giAndNltfSize)
 {
-  Buffer::Iterator i = start;
-
-  //HE-SIG-A1
-  uint8_t byte = i.ReadU8 ();
-  m_format = (byte & 0x01);
-  m_ul_dl = ((byte >> 2) & 0x01);
-  m_mcs = ((byte >> 3) & 0x0f);
-  uint16_t bytes = i.ReadU16 ();
-  m_bssColor = (bytes & 0x3f);
-  m_spatialReuse = ((bytes >> 7) & 0x0f);
-  m_bandwidth = ((bytes >> 11) & 0x03);
-  m_gi_ltf_size = ((bytes >> 13) & 0x03);
-  m_nsts = ((bytes >> 15) & 0x01);
-  byte = i.ReadU8 ();
-  m_nsts |= (byte & 0x03) << 1;
-
-  //HE-SIG-A2
-  i.ReadU32 ();
-
-  if (m_mu)
+    if (giAndNltfSize == 3)
     {
-      //HE-SIG-B
-      i.ReadU8 ();
+        // we currently do not consider DCM nor STBC fields
+        return NanoSeconds(3200);
     }
-
-  return i.GetDistanceFrom (start);
+    else if (giAndNltfSize == 2)
+    {
+        return NanoSeconds(1600);
+    }
+    else
+    {
+        return NanoSeconds(800);
+    }
 }
 
-} //namespace ns3
+uint8_t
+HePpdu::GetNstsEncodingFromNss(uint8_t nss)
+{
+    NS_ASSERT(nss <= 8);
+    return nss - 1;
+}
+
+uint8_t
+HePpdu::GetNssFromNstsEncoding(uint8_t nsts)
+{
+    return nsts + 1;
+}
+
+uint8_t
+HePpdu::GetMuMimoUsersEncoding(uint8_t nUsers)
+{
+    NS_ASSERT(nUsers <= 8);
+    return (nUsers - 1);
+}
+
+uint8_t
+HePpdu::GetMuMimoUsersFromEncoding(uint8_t encoding)
+{
+    return (encoding + 1);
+}
+
+} // namespace ns3

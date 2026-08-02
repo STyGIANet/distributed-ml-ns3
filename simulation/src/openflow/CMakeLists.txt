@@ -14,18 +14,27 @@ find_external_library(
   HEADER_NAME openflow.h
   LIBRARY_NAME openflow
   SEARCH_PATHS ${NS3_WITH_OPENFLOW}
+  OUTPUT_VARIABLE "NS3_OPENFLOW_REASON"
 )
 
 if((NOT
     openflow_FOUND)
    AND (NOT
         ${openflow_FOUND})
+   AND (NOT
+        ${NS3_FETCH_OPTIONAL_COMPONENTS})
 )
   message(
     ${HIGHLIGHTED_STATUS}
     "Skipping src/openflow"
   )
   return()
+endif()
+
+if(${NS3_FETCH_OPTIONAL_COMPONENTS})
+  set(openflow_LIBRARIES
+      openflow
+  )
 endif()
 
 check_include_file_cxx(
@@ -39,7 +48,10 @@ if(NOT
   return()
 endif()
 
-include_directories(${openflow_INCLUDE_DIRS})
+include_directories(
+  SYSTEM
+  ${openflow_INCLUDE_DIRS}
+)
 add_definitions(
   -DNS3_OPENFLOW
   -DENABLE_OPENFLOW
@@ -51,7 +63,8 @@ set(NS3_OPENFLOW
 )
 
 if(${GCC})
-  add_compile_options(-Wno-stringop-truncation) # This option does not exist in CLANG
+  add_compile_options(-Wno-stringop-truncation) # This option does not exist in
+                                                # CLANG
 elseif(${CLANG})
   add_compile_options(-Wno-reserved-user-defined-literal)
 endif()

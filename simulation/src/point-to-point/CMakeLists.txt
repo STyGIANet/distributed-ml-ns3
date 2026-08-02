@@ -4,14 +4,14 @@ set(mpi_libraries)
 
 if(${ENABLE_MPI})
   set(mpi_sources
-      # model/point-to-point-remote-channel.cc
+      model/point-to-point-remote-channel.cc
   )
   set(mpi_headers
-      # model/point-to-point-remote-channel.h
+      model/point-to-point-remote-channel.h
   )
   set(mpi_libraries
-      # ${libmpi}
-      # ${MPI_CXX_LIBRARIES}
+      ${libmpi}
+      MPI::MPI_CXX
   )
 endif()
 
@@ -31,13 +31,13 @@ build_lib(
     model/qbb-header.cc
     model/qbb-channel.cc
     model/qbb-remote-channel.cc
+    model/simple-seq-ts-header.cc
     model/rdma-driver.cc
     model/rdma-queue-pair.cc
     model/rdma-hw.cc
     model/switch-node.cc
     model/switch-mmu.cc
     model/nvswitch-node.cc
-    model/point-to-point-remote-channel.cc
   HEADER_FILES
     ${mpi_headers}
     helper/point-to-point-helper.h
@@ -53,6 +53,7 @@ build_lib(
     model/qbb-header.h
     model/qbb-channel.h
     model/qbb-remote-channel.h
+    model/simple-seq-ts-header.h
     model/rdma-driver.h
     model/rdma-queue-pair.h
     model/rdma-hw.h
@@ -60,8 +61,8 @@ build_lib(
     model/switch-mmu.h
     model/trace-format.h
     model/nvswitch-node.h
-    model/point-to-point-remote-channel.h
   LIBRARIES_TO_LINK ${libnetwork}
+                    ${libinternet}
                     ${mpi_libraries}
   TEST_SOURCES test/point-to-point-test.cc
 )

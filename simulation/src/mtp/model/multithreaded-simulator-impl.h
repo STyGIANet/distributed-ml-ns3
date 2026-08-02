@@ -26,7 +26,7 @@ public:
   virtual void Destroy ();
   virtual bool IsFinished () const;
   virtual void Stop ();
-  virtual void Stop (Time const &delay);
+  virtual EventId Stop (Time const &delay);
   virtual EventId Schedule (Time const &delay, EventImpl *event);
   virtual void ScheduleWithContext (uint32_t context, Time const &delay, EventImpl *event);
   virtual EventId ScheduleNow (EventImpl *event);

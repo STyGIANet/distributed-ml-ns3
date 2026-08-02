@@ -271,7 +271,7 @@ namespace ns3 {
 		NS_LOG_FUNCTION(this);
 		NS_ASSERT_MSG(m_txMachineState == BUSY, "Must be BUSY if transmitting");
 		m_txMachineState = READY;
-		NS_ASSERT_MSG(m_currentPkt != 0, "QbbNetDevice::TransmitComplete(): m_currentPkt zero");
+		NS_ASSERT_MSG(m_currentPkt != nullptr, "QbbNetDevice::TransmitComplete(): m_currentPkt zero");
 		m_phyTxEndTrace(m_currentPkt);
 		m_currentPkt = 0;
 		DequeueAndTransmit();
@@ -281,7 +281,7 @@ namespace ns3 {
 		NS_LOG_FUNCTION(this);
 		NS_ASSERT_MSG(m_txMachineState == BUSY, "Must be BUSY if transmitting");
 		m_txMachineState = READY;
-		NS_ASSERT_MSG(m_currentPkt != 0, "QbbNetDevice::TransmitComplete(): m_currentPkt zero");
+		NS_ASSERT_MSG(m_currentPkt != nullptr, "QbbNetDevice::TransmitComplete(): m_currentPkt zero");
 		m_phyTxEndTrace(m_currentPkt);
 		m_currentPkt = 0;
 		SwitchAsHostSend();
@@ -332,7 +332,7 @@ namespace ns3 {
 			return;
 		}else{   //switch, doesn't care about qcn, just send
 			p = m_queue->DequeueRR(m_paused);		//this is round-robin
-			if (p != 0){
+			if (p != nullptr){
 				m_snifferTrace(p);
 				m_promiscSnifferTrace(p);
 				Ipv4Header h;
@@ -417,7 +417,7 @@ namespace ns3 {
 		if (m_txMachineState == BUSY) return;	// Quit if channel busy
 		Ptr<Packet> p;
 		p = m_queue->DequeueRR(m_paused);		//this is round-robin
-		if (p != 0){
+		if (p != nullptr){
 			m_snifferTrace(p);
 			m_promiscSnifferTrace(p);
 			Ipv4Header h;
@@ -741,7 +741,7 @@ namespace ns3 {
 				m_paused[i] = false;
 			while (1){
 				Ptr<Packet> p = m_queue->DequeueRR(m_paused);
-				if (p == 0)
+				if (p == nullptr)
 					 break;
 				m_traceDrop(p, m_queue->GetLastQueue());
 			}

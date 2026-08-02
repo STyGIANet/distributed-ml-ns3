@@ -107,7 +107,7 @@ PacketQueue::Dequeue (void)
   
   Ptr<Packet> packet = DoDequeue ();
 
-  if (packet != 0)
+  if (packet != nullptr)
     {
       NS_ASSERT (m_nBytes >= packet->GetSize ());
       NS_ASSERT (m_nPackets > 0);
