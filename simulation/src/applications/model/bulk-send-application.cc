@@ -21,6 +21,8 @@
 #include "ns3/trace-source-accessor.h"
 #include "ns3/uinteger.h"
 
+#include <limits>
+
 namespace ns3
 {
 
@@ -49,6 +51,11 @@ BulkSendApplication::GetTypeId()
                           UintegerValue(0),
                           MakeUintegerAccessor(&BulkSendApplication::m_maxBytes),
                           MakeUintegerChecker<uint64_t>())
+            .AddAttribute("Persistent",
+                          "Keep the connection open and send only bytes added with EnqueueBytes.",
+                          BooleanValue(false),
+                          MakeBooleanAccessor(&BulkSendApplication::m_persistent),
+                          MakeBooleanChecker())
             .AddAttribute("Protocol",
                           "The type of protocol to use.",
                           TypeIdValue(TcpSocketFactory::GetTypeId()),
@@ -86,6 +93,28 @@ BulkSendApplication::SetMaxBytes(uint64_t maxBytes)
 {
     NS_LOG_FUNCTION(this << maxBytes);
     m_maxBytes = maxBytes;
+}
+
+void
+BulkSendApplication::EnqueueBytes(uint64_t bytes)
+{
+    NS_LOG_FUNCTION(this << bytes);
+    NS_ABORT_MSG_IF(!m_persistent,
+                    "BulkSendApplication::EnqueueBytes requires Persistent=true");
+    NS_ABORT_MSG_IF(bytes > std::numeric_limits<uint64_t>::max() - m_queuedBytes,
+                    "BulkSendApplication persistent byte budget overflow");
+
+    m_queuedBytes += bytes;
+    if (bytes == 0 || !m_connected)
+    {
+        return;
+    }
+
+    Address from;
+    Address to;
+    m_socket->GetSockName(from);
+    m_socket->GetPeerName(to);
+    SendData(from, to);
 }
 
 void
@@ -135,7 +164,8 @@ BulkSendApplication::SendData(const Address& from, const Address& to)
 {
     NS_LOG_FUNCTION(this);
 
-    while (m_maxBytes == 0 || m_totBytes < m_maxBytes)
+    while ((m_persistent && m_totBytes < m_queuedBytes) ||
+           (!m_persistent && (m_maxBytes == 0 || m_totBytes < m_maxBytes)))
     { // Time to send more
 
         // uint64_t to allow the comparison later.
@@ -143,7 +173,11 @@ BulkSendApplication::SendData(const Address& from, const Address& to)
         // m_sendSize is uint32_t.
         uint64_t toSend = m_sendSize;
         // Make sure we don't send too many
-        if (m_maxBytes > 0)
+        if (m_persistent)
+        {
+            toSend = std::min(toSend, m_queuedBytes - m_totBytes);
+        }
+        else if (m_maxBytes > 0)
         {
             toSend = std::min(toSend, m_maxBytes - m_totBytes);
         }
@@ -208,7 +242,7 @@ BulkSendApplication::SendData(const Address& from, const Address& to)
         }
     }
     // Check if time to close (all sent)
-    if (m_totBytes == m_maxBytes && m_connected)
+    if (!m_persistent && m_totBytes == m_maxBytes && m_connected)
     {
         m_socket->Close();
         m_connected = false;

@@ -3,3 +3,9 @@
 
 # Include specific files that should be tracked by Git
 !.gitignore
+!basic-sim/
+!basic-sim/**
+!satellite-network/
+!satellite-network/**
+!network_backend/
+!network_backend/**

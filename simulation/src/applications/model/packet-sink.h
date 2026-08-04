@@ -177,6 +177,7 @@ class PacketSink : public SinkApplication
     // listening socket is stored separately from the accepted sockets
     std::list<Ptr<Socket>> m_socketList; //!< the accepted sockets
 
+    uint64_t m_maxBytes{0}; //!< Maximum bytes to receive; zero means unlimited
     uint64_t m_totalRx{0}; //!< Total bytes received
 
     bool m_enableSeqTsSizeHeader{false}; //!< Enable or disable the export of SeqTsSize header

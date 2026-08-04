@@ -9,6 +9,7 @@
 
 *.cwnd
 *.dat
+!src/satellite/model/data/tai-utc.dat
 *.log
 *.mob
 *.pcap

@@ -18,5 +18,8 @@ simulation/core.*
 simulation/.waf*-*
 simulation/cmake-cache/*
 simulation/cmake-cache/*
+.venv/
+__pycache__/
+hypatia_runs/
 
 !simulation/cmake-cache/.gitkeep

@@ -127,8 +127,12 @@ SourceApplication::StartApplication()
                                  MakeCallback(&SourceApplication::ConnectionFailed, this));
 
     int ret{-1};
-    if (InetSocketAddress::IsMatchingType(m_peer) ||
-        (m_allowPacketSocket && PacketSocketAddress::IsMatchingType(m_peer)))
+    if (!m_local.IsInvalid())
+    {
+        ret = m_socket->Bind(m_local);
+    }
+    else if (InetSocketAddress::IsMatchingType(m_peer) ||
+             (m_allowPacketSocket && PacketSocketAddress::IsMatchingType(m_peer)))
     {
         ret = m_socket->Bind();
     }
@@ -172,10 +176,11 @@ SourceApplication::CloseSocket()
     m_connected = false;
     if (m_socket)
     {
-        const auto ret = m_socket->Close();
         m_socket->SetConnectCallback(MakeNullCallback<void, Ptr<Socket>>(),
                                      MakeNullCallback<void, Ptr<Socket>>());
         m_socket->SetRecvCallback(MakeNullCallback<void, Ptr<Socket>>());
+        m_socket->SetSendCallback(MakeNullCallback<void, Ptr<Socket>, uint32_t>());
+        const auto ret = m_socket->Close();
         return (ret == 0);
     }
     return true;

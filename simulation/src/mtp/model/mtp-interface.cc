@@ -49,6 +49,7 @@ MtpInterface::Enable (const uint32_t threadCount, const uint32_t systemCount)
       GlobalValue::Bind ("SimulatorImplementationType",
                          StringValue ("ns3::MultithreadedSimulatorImpl"));
     }
+  g_enabled = true;
 
   // set size
   g_threadCount = threadCount;
@@ -357,9 +358,9 @@ Time MtpInterface::g_smallestTime = TimeStep (0);
 
 Time MtpInterface::g_nextPublicTime = TimeStep (0);
 
-bool MtpInterface::g_recvMsgStage = false;
+std::atomic<bool> MtpInterface::g_recvMsgStage{false};
 
-bool MtpInterface::g_globalFinished = false;
+std::atomic<bool> MtpInterface::g_globalFinished{false};
 
 bool MtpInterface::g_enabled = false;
 

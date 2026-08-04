@@ -33,7 +33,11 @@ public:
   class explicitCriticalSection
   {
   public:
+    explicitCriticalSection (const explicitCriticalSection &) = delete;
+    explicitCriticalSection &operator= (const explicitCriticalSection &) = delete;
+
     inline explicitCriticalSection ()
+      : m_locked (true)
     {
       while (g_e_inCriticalSection.exchange (true, std::memory_order_acquire))
         ;
@@ -41,13 +45,20 @@ public:
 
     inline void ExitSection() 
     {
-      g_e_inCriticalSection.store (false, std::memory_order_release);
+      if (m_locked)
+        {
+          g_e_inCriticalSection.store (false, std::memory_order_release);
+          m_locked = false;
+        }
     }
 
     inline ~explicitCriticalSection ()
     {
-      // g_e_inCriticalSection.store (false, std::memory_order_release);
+      ExitSection ();
     }
+
+  private:
+    bool m_locked;
   };
 
   static void Enable (); // auto topology partition
@@ -167,8 +178,8 @@ private:
   static uint32_t g_round;
   static Time g_smallestTime;
   static Time g_nextPublicTime;
-  static bool g_recvMsgStage;
-  static bool g_globalFinished;
+  static std::atomic<bool> g_recvMsgStage;
+  static std::atomic<bool> g_globalFinished;
   static bool g_enabled;
 
   static pthread_key_t g_key;

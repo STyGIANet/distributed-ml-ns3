@@ -88,6 +88,17 @@ class BulkSendApplication : public SourceApplication
      */
     void SetMaxBytes(uint64_t maxBytes);
 
+    /**
+     * Add bytes to the send budget of a persistent BulkSend application.
+     *
+     * The Persistent attribute must be enabled. Bytes are sent in FIFO order
+     * over the existing socket, which remains open when the current budget is
+     * exhausted.
+     *
+     * @param bytes number of additional bytes to send
+     */
+    void EnqueueBytes(uint64_t bytes);
+
   private:
     void DoStartApplication() override;
     void DoConnectionSucceeded(Ptr<Socket> socket) override;
@@ -103,8 +114,10 @@ class BulkSendApplication : public SourceApplication
     uint32_t m_sendSize;                 //!< Size of data to send each time
     uint64_t m_maxBytes;                 //!< Limit total number of bytes sent
     uint64_t m_totBytes{0};              //!< Total bytes sent so far
+    uint64_t m_queuedBytes{0};           //!< Persistent-mode cumulative send budget
     uint32_t m_seq{0};                   //!< Sequence
     Ptr<Packet> m_unsentPacket;          //!< Variable to cache unsent packet
+    bool m_persistent{false};            //!< Keep the socket open for additional send budgets
     bool m_enableSeqTsSizeHeader{false}; //!< Enable or disable the SeqTsSizeHeader
 
     /// Traced Callback: retransmitted packets

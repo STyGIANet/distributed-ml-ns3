@@ -48,6 +48,10 @@ LogicalProcess::Enable (const uint32_t systemId, const uint32_t systemCount)
 {
   m_systemId = systemId;
   m_systemCount = systemCount;
+  for (uint32_t senderSystemId = 0; senderSystemId < systemCount; ++senderSystemId)
+    {
+      m_mailbox.try_emplace (senderSystemId);
+    }
 }
 
 void
@@ -155,26 +159,22 @@ LogicalProcess::ProcessOneRound ()
   Time grantedTime =
       Min (MtpInterface::GetSmallestTime () + m_lookAhead, MtpInterface::GetNextPublicTime ());
 
-  auto start = std::chrono::system_clock::now ();
-
-  // process events
+  const auto start = std::chrono::steady_clock::now ();
   while (Next () <= grantedTime)
     {
       Scheduler::Event next = m_events->RemoveNext ();
       m_eventCount++;
       NS_LOG_LOGIC ("handle " << next.key.m_ts);
 
-      auto oldT = m_currentTs;
-
       m_currentTs = next.key.m_ts;
       m_currentContext = next.key.m_context;
       m_currentUid = next.key.m_uid;
-      
+
       next.impl->Invoke ();
       next.impl->Unref ();
     }
 
-  auto end = std::chrono::system_clock::now ();
+  const auto end = std::chrono::steady_clock::now ();
   m_executionTime = std::chrono::duration_cast<std::chrono::nanoseconds> (end - start).count ();
 }
 
@@ -222,8 +222,10 @@ LogicalProcess::ScheduleWithContext (LogicalProcess *remote, const uint32_t cont
   else
     {
       ev.key.m_uid = EventId::UID::INVALID;
-      remote->m_mailbox[m_systemId].push_back (
-          std::make_tuple (m_currentTs, m_systemId, m_uid, ev));
+      const uint32_t sourceUid = m_uid++;
+      auto mailbox = remote->m_mailbox.find (m_systemId);
+      NS_ASSERT (mailbox != remote->m_mailbox.end ());
+      mailbox->second.push_back (std::make_tuple (m_currentTs, m_systemId, sourceUid, ev));
     }
 }
 

@@ -23,6 +23,7 @@
 #include "ns3/trace-source-accessor.h"
 #include "ns3/udp-socket-factory.h"
 #include "ns3/udp-socket.h"
+#include "ns3/uinteger.h"
 
 namespace ns3
 {
@@ -49,6 +50,11 @@ PacketSink::GetTypeId()
                           BooleanValue(false),
                           MakeBooleanAccessor(&PacketSink::m_enableSeqTsSizeHeader),
                           MakeBooleanChecker())
+            .AddAttribute("MaxBytes",
+                          "Close the sink after receiving this many bytes; zero means unlimited.",
+                          UintegerValue(0),
+                          MakeUintegerAccessor(&PacketSink::m_maxBytes),
+                          MakeUintegerChecker<uint64_t>())
             .AddTraceSource("RxWithAddresses",
                             "A packet has been received",
                             MakeTraceSourceAccessor(&PacketSink::m_rxTraceWithAddresses),
@@ -95,7 +101,8 @@ void
 PacketSink::DoDispose()
 {
     NS_LOG_FUNCTION(this);
-    m_socketList.clear();
+    DoStopApplication();
+    CloseAllSockets();
 
     // chain up
     SinkApplication::DoDispose();
@@ -188,6 +195,10 @@ PacketSink::DoStopApplication() // Called at time specified by Stop
     {
         auto acceptedSocket = m_socketList.front();
         m_socketList.pop_front();
+        acceptedSocket->SetCloseCallbacks(MakeNullCallback<void, Ptr<Socket>>(),
+                                          MakeNullCallback<void, Ptr<Socket>>());
+        acceptedSocket->SetRecvCallback(MakeNullCallback<void, Ptr<Socket>>());
+        acceptedSocket->SetSendCallback(MakeNullCallback<void, Ptr<Socket>, uint32_t>());
         acceptedSocket->Close();
     }
 }
@@ -248,6 +259,12 @@ PacketSink::HandleRead(Ptr<Socket> socket)
             {
                 PacketReceived(packet, from, localAddress);
             }
+        }
+        if (m_totalRx >= m_maxBytes && m_maxBytes > 0)
+        {
+            DoStopApplication();
+            CloseAllSockets();
+            break;
         }
     }
 }

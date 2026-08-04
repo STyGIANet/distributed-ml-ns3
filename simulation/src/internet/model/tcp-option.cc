@@ -50,8 +50,8 @@ TcpOption::CreateOption(uint8_t kind)
         TypeId tid;
     };
 
-    static ObjectFactory objectFactory;
-    static KindToTid toTid[] = {
+    ObjectFactory objectFactory;
+    static const KindToTid toTid[] = {
         {TcpOption::END, TcpOptionEnd::GetTypeId()},
         {TcpOption::MSS, TcpOptionMSS::GetTypeId()},
         {TcpOption::NOP, TcpOptionNOP::GetTypeId()},
