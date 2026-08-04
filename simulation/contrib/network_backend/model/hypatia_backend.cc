@@ -126,12 +126,11 @@ class HypatiaBackend::PersistentTcpTransport
             connection->queuedBytes += bytes;
             connection->pending.push_back(PendingTransfer{
                 connection->queuedBytes,
-                std::move(sendCompletion),
                 std::move(receiveCompletion)});
         }
 
         EnsureSink(dst);
-        ScheduleSourceEnqueue(connection, bytes);
+        ScheduleSourceEnqueue(connection, bytes, std::move(sendCompletion));
     }
 
     void Shutdown()
@@ -185,7 +184,6 @@ class HypatiaBackend::PersistentTcpTransport
     struct PendingTransfer
     {
         uint64_t endOffset;
-        std::function<void()> sendCompletion;
         std::function<void()> receiveCompletion;
     };
 
@@ -319,11 +317,21 @@ class HypatiaBackend::PersistentTcpTransport
     }
 
     void ScheduleSourceEnqueue(const std::shared_ptr<ConnectionState>& connection,
-                               uint64_t bytes)
+                               uint64_t bytes,
+                               std::function<void()> sendCompletion)
     {
         const uint32_t nodeId =
             m_nodes.Get(static_cast<uint32_t>(connection->src))->GetId();
-        auto enqueue = [this, connection, bytes]() { EnqueueOnSource(connection, bytes); };
+        auto enqueue = [this,
+                        connection,
+                        bytes,
+                        sendCompletion = std::move(sendCompletion)]() mutable {
+            EnqueueOnSource(connection, bytes);
+            ScheduleCallbacks(connection->src,
+                              connection->dst,
+                              std::move(sendCompletion),
+                              {});
+        };
 #ifdef NS3_MTP
         Simulator::ScheduleWithContext(
             nodeId,
@@ -430,7 +438,7 @@ class HypatiaBackend::PersistentTcpTransport
         {
             ScheduleCallbacks(src,
                               dst,
-                              std::move(transfer.sendCompletion),
+                              {},
                               std::move(transfer.receiveCompletion));
         }
     }
